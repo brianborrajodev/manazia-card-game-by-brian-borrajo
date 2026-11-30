@@ -1,5 +1,11 @@
-import { Link, Navigate, Route, Routes } from 'react-router-dom'
+import { useState } from 'react'
+import type { FormEvent } from 'react'
+import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import loginArtwork from '../docs/design/manazia-login-page.png'
+import lobbyArtwork from '../docs/design/manazia-after-login-page.png'
+import { InitialSelectionPage } from './InitialSelectionPage'
+import type { InitialPlayer } from './InitialSelectionPage'
+import { LocalDuelPage } from './LocalDuelPage'
 import './App.css'
 
 function WelcomePage() {
@@ -45,13 +51,90 @@ function LoginPage() {
 }
 
 function GuestPage() {
+  return <Navigate to="/lobby" replace />
+}
+
+function LobbyPage() {
   return (
-    <main className="simple-screen">
-      <section className="simple-card guest-card">
-        <p className="eyebrow">La aventura comienza</p>
-        <h1>Bienvenido a Manazia</h1>
-        <p className="intro">Has entrado como invitado. La partida estará disponible próximamente.</p>
-        <Link className="action-button action-primary" to="/">Volver al inicio</Link>
+    <main className="lobby-screen" style={{ backgroundImage: `url(${lobbyArtwork})` }}>
+      <div className="lobby-shade" />
+      <header className="lobby-header">
+        <Link className="lobby-back" to="/">← <span>Volver</span></Link>
+        <Link className="lobby-brand" to="/" aria-label="Manazia, inicio">MANAZIA</Link>
+        <span className="header-spacer" />
+      </header>
+      <div className="lobby-divider"><span /></div>
+      <section className="lobby-content" aria-labelledby="lobby-title">
+        <h1 id="lobby-title">Elige tu duelo</h1>
+        <p className="lobby-subtitle">Tres formas de jugar. Una misma leyenda.</p>
+        <div className="mode-grid">
+          <article className="mode-card mode-local">
+            <div className="mode-art"><span className="mode-number">01</span></div>
+            <div className="mode-copy">
+              <p className="mode-kicker">Comparte el desafío</p>
+              <h2>1v1 Local</h2>
+              <p>Frente a frente, en el mismo lugar.<br />Un duelo entre dos jugadores.</p>
+              <Link className="action-button action-primary" to="/local/setup">Jugar en local</Link>
+            </div>
+          </article>
+          <article className="mode-card mode-online">
+            <div className="mode-art"><span className="mode-number">02</span></div>
+            <div className="mode-copy">
+              <p className="mode-kicker">Más allá de tu reino</p>
+              <h2>1v1 Online</h2>
+              <p>Conecta con otro jugador y pon<br />a prueba tu mazo en línea.</p>
+              <button className="action-button action-disabled" type="button" disabled>Próximamente</button>
+            </div>
+          </article>
+          <article className="mode-card mode-ranked">
+            <div className="mode-art"><span className="mode-number">03</span></div>
+            <div className="mode-copy">
+              <p className="mode-kicker">Forja tu leyenda</p>
+              <h2>Rankeds</h2>
+              <p>Compite, asciende de rango y<br />conquista tu lugar entre los mejores.</p>
+              <button className="action-button action-disabled" type="button" disabled>Próximamente</button>
+            </div>
+          </article>
+        </div>
+        <footer className="lobby-footer">Domina los elementos. Escribe tu destino.</footer>
+      </section>
+    </main>
+  )
+}
+
+function LocalSetupPage() {
+  const navigate = useNavigate()
+  const [playerA, setPlayerA] = useState('Jugador A')
+  const [playerB, setPlayerB] = useState('Jugador B')
+  const [error, setError] = useState('')
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const nameA = playerA.trim()
+    const nameB = playerB.trim()
+    if (!nameA || !nameB) {
+      setError('Escribe un nombre para ambos jugadores.')
+      return
+    }
+    navigate('/local/selection', { state: { playerNames: [nameA, nameB] } })
+  }
+
+  return (
+    <main className="setup-screen" style={{ backgroundImage: `url(${loginArtwork})` }}>
+      <div className="setup-shade" />
+      <section className="setup-card">
+        <Link className="lobby-back setup-back" to="/lobby">← <span>Volver a modos</span></Link>
+        <p className="eyebrow">Duelo local · 1 contra 1</p>
+        <h1>Prepara el duelo</h1>
+        <p className="intro">Define los nombres de los dos participantes.</p>
+        <form className="player-form" onSubmit={handleSubmit}>
+          <label htmlFor="player-a">Jugador A</label>
+          <input id="player-a" name="playerA" value={playerA} onChange={(event) => { setPlayerA(event.target.value); setError('') }} placeholder="Nombre del jugador A" maxLength={24} required />
+          <label htmlFor="player-b">Jugador B</label>
+          <input id="player-b" name="playerB" value={playerB} onChange={(event) => { setPlayerB(event.target.value); setError('') }} placeholder="Nombre del jugador B" maxLength={24} required />
+          <button className="action-button action-primary" type="submit">Continuar</button>
+        </form>
+        {error && <p className="setup-error" role="alert">{error}</p>}
       </section>
     </main>
   )
@@ -63,9 +146,27 @@ function App() {
       <Route path="/" element={<WelcomePage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/guest" element={<GuestPage />} />
+      <Route path="/lobby" element={<LobbyPage />} />
+      <Route path="/local/setup" element={<LocalSetupPage />} />
+      <Route path="/local/selection" element={<InitialSelectionRoute />} />
+      <Route path="/local/game" element={<LocalDuelRoute />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
+}
+
+function InitialSelectionRoute() {
+  const location = useLocation()
+  const state = location.state as { playerNames?: [string, string] } | null
+  if (!state?.playerNames?.[0] || !state.playerNames[1]) return <Navigate to="/local/setup" replace />
+  return <InitialSelectionPage playerNames={state.playerNames} />
+}
+
+function LocalDuelRoute() {
+  const location = useLocation()
+  const state = location.state as { players?: [InitialPlayer, InitialPlayer] } | null
+  if (!state?.players?.[0] || !state.players[1]) return <Navigate to="/local/setup" replace />
+  return <LocalDuelPage initialPlayers={state.players} />
 }
 
 export default App
