@@ -2,8 +2,8 @@ import { Fragment, useEffect, useReducer, useRef, useState } from 'react'
 import type { CSSProperties, DragEvent, PointerEvent } from 'react'
 import { Link } from 'react-router-dom'
 import type { InitialCard, InitialPlayer } from './InitialSelectionPage'
-import { getCardArtwork } from './cardArtwork'
-import './LocalDuelPage.css'
+import { getCardArtwork } from '../components/cardArtwork'
+import '../styles/LocalDuelPage.css'
 
 type Unit = InitialCard & { currentHealth: number; summoningSick: boolean; attackedThisTurn: boolean }
 type CardPreview = InitialCard & { currentHealth?: number }
@@ -71,20 +71,6 @@ function startTurn(players: [DuelPlayer, DuelPlayer], playerIndex: 0 | 1): [Duel
     summoningSick: false,
     attackedThisTurn: false,
   }))
-
-  board.forEach((noelle, noelleIndex) => {
-    if (noelle.kind !== 'noelle') return
-    const closestAllyIndex = board
-      .map((unit, index) => ({ unit, index, distance: Math.abs(index - noelleIndex) }))
-      .filter(({ unit, index }) => index !== noelleIndex && unit.kind !== 'noelle')
-      .sort((left, right) => left.distance - right.distance || left.index - right.index)[0]?.index
-    if (closestAllyIndex !== undefined) {
-      board[closestAllyIndex] = {
-        ...board[closestAllyIndex],
-        armor: (board[closestAllyIndex].armor ?? 0) + 2,
-      }
-    }
-  })
 
   next[playerIndex] = draw({
     ...player,
@@ -223,6 +209,20 @@ function reducer(state: DuelState, action: Action): DuelState {
     if (card.kind === 'vangeance') {
       player.board = player.board.map((unit) => ({ ...unit, attack: unit.attack + 3 }))
       return { ...state, players, selectedAttackerId: null, selectedFrom: null, message: 'Vangeance entra en juego y fortalece a todos tus aliados con +3 de ataque.' }
+    }
+    if (card.kind === 'noelle') {
+      const noelleIndex = player.board.findIndex((unit) => unit.id === card.id)
+      const closestAllyIndex = player.board
+        .map((_, index) => ({ index, distance: Math.abs(index - noelleIndex) }))
+        .filter(({ index }) => index !== noelleIndex)
+        .sort((left, right) => left.distance - right.distance || left.index - right.index)[0]?.index
+      if (closestAllyIndex !== undefined) {
+        player.board = player.board.map((unit, index) => index === closestAllyIndex
+          ? { ...unit, armor: (unit.armor ?? 0) + 2 }
+          : unit)
+        return { ...state, players, selectedAttackerId: null, selectedFrom: null, message: `Noelle entra en juego y otorga 2 de armadura a ${player.board[closestAllyIndex].name}.` }
+      }
+      return { ...state, players, selectedAttackerId: null, selectedFrom: null, message: 'Noelle entra en juego, pero no hay otro aliado que pueda recibir armadura.' }
     }
     if (card.kind === 'yuno' && players[enemyIndex].board.length > 0) {
       return { ...state, players, pendingYuno: true, pendingYunoUnitId: card.id, selectedAttackerId: null, selectedFrom: null, message: 'Yuno entra en juego. Selecciona una unidad rival para hacerle 1 de daño.' }

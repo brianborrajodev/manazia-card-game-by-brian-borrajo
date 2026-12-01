@@ -1,7 +1,7 @@
 import { useEffect, useReducer } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { getCardArtwork } from './cardArtwork'
-import './InitialSelectionPage.css'
+import { getCardArtwork } from '../components/cardArtwork'
+import '../styles/InitialSelectionPage.css'
 
 type CardKind = 'asta' | 'mimosa' | 'yuno' | 'noelle' | 'yami' | 'vangeance' | 'luck'
 export type InitialCard = {
@@ -35,7 +35,7 @@ type Action =
 const CARD_TEMPLATES: Omit<Card, 'id' | 'displayId'>[] = [
   { kind: 'asta', name: 'Asta (Versión niño)', attack: 1, health: 3, mana: 1, ability: 'Inmune a efectos secundarios.' },
   { kind: 'yuno', name: 'Yuno (Versión niño)', attack: 3, health: 3, mana: 2, ability: 'Al entrar, hace 1 de daño a una carta rival.' },
-  { kind: 'noelle', name: 'Noelle', attack: 4, health: 3, mana: 4, ability: 'Al inicio de tu turno, añade 2 de armadura al aliado más cercano.' },
+  { kind: 'noelle', name: 'Noelle', attack: 4, health: 3, mana: 4, ability: 'Al entrar, añade 2 de armadura al aliado más cercano.' },
   { kind: 'mimosa', name: 'Mimosa', attack: 1, health: 5, mana: 5, ability: 'Al entrar, cura 3 puntos de vida a todos los aliados.' },
   { kind: 'luck', name: 'Luck Voltia', attack: 5, health: 4, mana: 5, ability: 'Tiene un 30% de probabilidades de hacer fallar el ataque rival contra él.' },
   { kind: 'vangeance', name: 'William Vangeance', attack: 6, health: 9, mana: 8, ability: 'Al entrar, fortalece a todos tus aliados con +3 de ataque.' },
