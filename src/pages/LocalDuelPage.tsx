@@ -9,7 +9,7 @@ type Unit = InitialCard & { currentHealth: number; summoningSick: boolean; attac
 type CardPreview = InitialCard & { currentHealth?: number }
 type DuelPlayer = InitialPlayer & { life: number; board: Unit[]; mana: number; maxMana: number; fatigue: number }
 type Point = { x: number; y: number }
-type AttackOrder = { attackerId: string; attacker: Unit; targetId: string | null; target: Unit | null; deaths: Unit[]; luckRoll: number; missed: boolean; from: Point; to: Point }
+type AttackOrder = { id: string; attackerId: string; attacker: Unit; targetId: string | null; target: Unit | null; deaths: Unit[]; luckRoll: number; missed: boolean; from: Point; to: Point }
 type DuelState = {
   players: [DuelPlayer, DuelPlayer]
   phase: 'turn' | 'resolving' | 'finished'
@@ -31,18 +31,36 @@ type Action =
   | { type: 'PLAY_CARD'; cardId: string; boardIndex?: number }
   | { type: 'SELECT_ATTACKER'; unitId: string; from: Point }
   | { type: 'CHOOSE_TARGET'; targetId: string | null; to: Point; luckRoll: number }
-  | { type: 'YUNO_TARGET'; targetId: string }
+  | { type: 'YUNO_TARGET'; targetId: string; effect: 'damage' | 'magna' | 'finral' }
   | { type: 'CANCEL_SELECTION' }
   | { type: 'END_TURN' }
   | { type: 'RESOLVE_ATTACK' }
 
 function canAttack(unit: Unit): boolean {
-  return !unit.summoningSick && !unit.attackedThisTurn
+  const attacksUsed = unit.attacksUsed ?? (unit.attackedThisTurn ? 1 : 0)
+  return !unit.summoningSick && attacksUsed < (unit.maxAttacksPerTurn ?? 1) && (unit.rootedTurns ?? 0) <= 0 && (unit.frozenTurns ?? 0) <= 0
+}
+
+function attackLimit(unit: Unit): number {
+  return unit.maxAttacksPerTurn ?? 1
+}
+
+function hasEffectImmunity(unit: Unit): boolean {
+  return unit.kind === 'asta' || unit.kind === 'asta-adult' || unit.kind === 'asta-devil-union' || (unit.immuneTurns ?? 0) > 0
+}
+
+function randomSample<T>(items: T[], amount: number): T[] {
+  const remaining = [...items]
+  const selected: T[] = []
+  while (remaining.length > 0 && selected.length < amount) {
+    selected.push(remaining.splice(Math.floor(Math.random() * remaining.length), 1)[0])
+  }
+  return selected
 }
 
 function receiveDamage(defender: Unit, attacker: Unit, damage: number): { currentHealth: number; armor: number } {
   const armor = defender.armor ?? 0
-  if (attacker.kind === 'yami' || armor <= 0) {
+  if ((attacker.kind === 'yami' && !attacker.silenced) || armor <= 0) {
     return { currentHealth: defender.currentHealth - damage, armor }
   }
   const absorbed = Math.min(armor, damage)
@@ -50,6 +68,14 @@ function receiveDamage(defender: Unit, attacker: Unit, damage: number): { curren
     currentHealth: defender.currentHealth - (damage - absorbed),
     armor: armor - absorbed,
   }
+}
+
+function recoverOrRemove(unit: Unit): Unit[] {
+  if (unit.currentHealth > 0) return [unit]
+  if (unit.reviveAvailable && !unit.revived) {
+    return [{ ...unit, currentHealth: unit.health, reviveAvailable: false, revived: true, summoningSick: true, attackedThisTurn: false }]
+  }
+  return []
 }
 
 function draw(player: DuelPlayer): DuelPlayer {
@@ -65,12 +91,34 @@ function draw(player: DuelPlayer): DuelPlayer {
 function startTurn(players: [DuelPlayer, DuelPlayer], playerIndex: 0 | 1): [DuelPlayer, DuelPlayer] {
   const next = [...players] as [DuelPlayer, DuelPlayer]
   const player = next[playerIndex]
-  const maxMana = Math.min(10, player.maxMana + 1)
-  const board = player.board.map((unit) => ({
-    ...unit,
-    summoningSick: false,
-    attackedThisTurn: false,
-  }))
+  const ursula = next[(1 - playerIndex) as 0 | 1].board.find((unit) => unit.kind === 'ursula' && !unit.silenced && unit.currentHealth > 0)
+  const maxMana = Math.min(11, player.maxMana + 1)
+  const board: Unit[] = player.board.flatMap<Unit>((unit): Unit[] => {
+    if ((unit.banishedTurns ?? 0) > 0) {
+      const banishedTurns = unit.banishedTurns! - 1
+      return [{ ...unit, banishedTurns, immuneTurns: Math.max(0, (unit.immuneTurns ?? 0) - 1), summoningSick: false, attackedThisTurn: false, attacksUsed: 0, maxAttacksPerTurn: unit.jackBonusAvailable ? 2 : 1, jackBonusAvailable: false }]
+    }
+    const poisonTurns = Math.max(0, (unit.poisonTurns ?? 0) - 1)
+    const burnTurns = Math.max(0, (unit.burnTurns ?? 0) - 1)
+    const immune = hasEffectImmunity(unit)
+    const langrisBoostTurns = Math.max(0, (unit.langrisBoostTurns ?? 0) - 1)
+    const langrisBoost = unit.kind === 'langris' && (unit.langrisBoostTurns ?? 0) > 0 && !unit.silenced ? 1 : 0
+    const mereoleonaBoost = unit.kind === 'mereoleona' && !unit.silenced && unit.attack < 10 ? 1 : 0
+    return recoverOrRemove({
+      ...unit,
+      poisonTurns,
+      burnTurns,
+      immuneTurns: Math.max(0, (unit.immuneTurns ?? 0) - 1),
+      langrisBoostTurns,
+      attack: Math.min(10, unit.attack + langrisBoost + mereoleonaBoost),
+       currentHealth: unit.currentHealth - (!immune && (unit.poisonTurns ?? 0) > 0 ? 1 : 0) - (!immune && (unit.burnTurns ?? 0) > 0 ? 1 : 0) - (!immune && ursula && unit.cursedByUrsulaId === ursula.id ? 1 : 0),
+      summoningSick: false,
+      attackedThisTurn: false,
+      attacksUsed: 0,
+      maxAttacksPerTurn: unit.jackBonusAvailable ? 2 : 1,
+      jackBonusAvailable: false,
+    })
+  })
 
   next[playerIndex] = draw({
     ...player,
@@ -83,7 +131,17 @@ function startTurn(players: [DuelPlayer, DuelPlayer], playerIndex: 0 | 1): [Duel
 
 function nextTurn(state: DuelState, players: [DuelPlayer, DuelPlayer]): DuelState {
   const nextPlayer = (1 - state.currentPlayer) as 0 | 1
-  const nextPlayers = startTurn(players, nextPlayer)
+  const afterOutgoingTurn = [...players] as [DuelPlayer, DuelPlayer]
+  const outgoing = afterOutgoingTurn[state.currentPlayer]
+  afterOutgoingTurn[state.currentPlayer] = {
+    ...outgoing,
+    board: outgoing.board.map((unit) => ({
+      ...unit,
+      rootedTurns: Math.max(0, (unit.rootedTurns ?? 0) - 1),
+      frozenTurns: Math.max(0, (unit.frozenTurns ?? 0) - 1),
+    })),
+  }
+  const nextPlayers = startTurn(afterOutgoingTurn, nextPlayer)
   if (nextPlayers[nextPlayer].life <= 0) {
     return { ...state, players: nextPlayers, phase: 'finished', winner: state.currentPlayer, attacks: [], selectedAttackerId: null, message: `${nextPlayers[nextPlayer].name} perdió al quedarse sin vida.` }
   }
@@ -119,8 +177,8 @@ function finishAttackPlanning(state: DuelState): DuelState {
     board: player.board.map((unit) => ({ ...unit })),
   })) as [DuelPlayer, DuelPlayer]
   let winner: 0 | 1 | null = null
-  const deathsByAttacker = new Map<string, Unit[]>()
-  const missedAttackers = new Set<string>()
+  const deathsByOrder = new Map<string, Unit[]>()
+  const missedOrders = new Set<string>()
 
   // Commit all prepared combat damage immediately; animations below only visualize these results.
   for (const order of state.attacks) {
@@ -135,26 +193,62 @@ function finishAttackPlanning(state: DuelState): DuelState {
     const attackerId = attacker.id
     const attackerDamage = attacker.attack
     const attackerSnapshot = { ...attacker }
-    own.board = own.board.map((unit) => unit.id === attackerId ? { ...unit, attackedThisTurn: true } : unit)
-    if (target?.kind === 'luck' && order.luckRoll < .3) {
-      missedAttackers.add(attackerId)
+    own.board = own.board.map((unit) => unit.id === attackerId
+      ? { ...unit, attackedThisTurn: true, attacksUsed: (unit.attacksUsed ?? 0) + 1 }
+      : unit)
+    const targetDodges = Boolean(target && !target.silenced && ((target.kind === 'luck' && order.luckRoll < .3) || ((target.kind === 'patry' || target.kind === 'yuno-boreas') && order.luckRoll < .1)))
+    if (targetDodges) {
+      missedOrders.add(order.id)
       continue
     }
     if (target) {
       const targetId = target.id
       const targetSnapshot = { ...target }
-      const targetDamage = receiveDamage(target, attacker, attacker.attack)
-      const attackerDamageResult = receiveDamage(attacker, target, target.attack)
+      const zoraEvades = Boolean(target.zoraWard && !target.silenced)
+      const targetImmune = hasEffectImmunity(target)
+      const targetDamage = zoraEvades || targetImmune
+        ? { currentHealth: target.currentHealth, armor: target.armor ?? 0 }
+        : receiveDamage(target, attacker, attacker.attack)
+      let attackerDamageResult = zoraEvades
+        ? { currentHealth: attacker.currentHealth, armor: attacker.armor ?? 0 }
+        : receiveDamage(attacker, target, target.attack)
+      const targetWasDamaged = !zoraEvades && !targetImmune
+      if (target.kind === 'licht' && !target.silenced && targetWasDamaged) {
+        attackerDamageResult = receiveDamage({ ...attacker, ...attackerDamageResult }, target, 2)
+      }
+      const lifeSteal = attacker.kind === 'vanica-base' ? 1 : attacker.kind === 'vanica-100' ? 2 : 0
+      if (lifeSteal && targetWasDamaged && attackerDamageResult.currentHealth > 0) {
+        attackerDamageResult.currentHealth = Math.min(attacker.health, attackerDamageResult.currentHealth + lifeSteal)
+      }
       const targetHealth = targetDamage.currentHealth
-      const attackerHealth = attackerDamageResult.currentHealth
       const deaths: Unit[] = []
       if (targetHealth <= 0) deaths.push(targetSnapshot)
+      const visibleEnemyBoard = enemy.board.filter((unit) => (unit.banishedTurns ?? 0) <= 0)
+      const targetPosition = visibleEnemyBoard.findIndex((unit) => unit.id === targetId)
+      const splashTargets = attacker.kind === 'megicula' && !attacker.silenced && targetWasDamaged
+        ? [visibleEnemyBoard[targetPosition - 1], visibleEnemyBoard[targetPosition + 1]].filter((unit): unit is Unit => Boolean(unit))
+        : []
+      const splashDamage = new Map<string, { currentHealth: number; armor: number }>()
+      for (const splashTarget of splashTargets) {
+        if (hasEffectImmunity(splashTarget)) continue
+        const result = receiveDamage(splashTarget, attacker, 1)
+        splashDamage.set(splashTarget.id, result)
+        if (result.currentHealth <= 0) deaths.push({ ...splashTarget })
+        if (splashTarget.kind === 'licht' && !splashTarget.silenced && result.currentHealth < splashTarget.currentHealth) {
+          attackerDamageResult = receiveDamage({ ...attacker, ...attackerDamageResult }, splashTarget, 2)
+        }
+      }
+      const attackerHealth = attackerDamageResult.currentHealth
       if (attackerHealth <= 0) deaths.push(attackerSnapshot)
-      if (deaths.length) deathsByAttacker.set(attackerId, deaths)
+      const nachtRetaliation = target.kind === 'nacht' && !target.silenced && targetHealth <= 0 && attackerHealth > 0
+      if (nachtRetaliation) deaths.push({ ...attackerSnapshot, currentHealth: 0 })
+      if (deaths.length) deathsByOrder.set(order.id, deaths)
       enemy.board = enemy.board
-        .map((unit) => unit.id === targetId ? { ...unit, ...targetDamage } : unit)
+        .map((unit) => unit.id === targetId
+          ? { ...unit, ...targetDamage, zoraWard: zoraEvades ? false : target.zoraWard }
+          : splashDamage.has(unit.id) ? { ...unit, ...splashDamage.get(unit.id)! } : unit)
       own.board = own.board
-        .map((unit) => unit.id === attackerId ? { ...unit, ...attackerDamageResult } : unit)
+        .map((unit) => unit.id === attackerId ? { ...unit, ...attackerDamageResult, currentHealth: nachtRetaliation ? 0 : attackerDamageResult.currentHealth } : unit)
     } else {
       enemy.life = Math.max(0, enemy.life - attackerDamage)
     }
@@ -170,8 +264,8 @@ function finishAttackPlanning(state: DuelState): DuelState {
     players,
     attacks: state.attacks.map((order) => ({
       ...order,
-      deaths: deathsByAttacker.get(order.attackerId) ?? [],
-      missed: missedAttackers.has(order.attackerId),
+      deaths: deathsByOrder.get(order.id) ?? [],
+      missed: missedOrders.has(order.id),
     })),
     winner, phase: 'resolving', resolutionIndex: 0,
     selectedAttackerId: null, selectedFrom: null,
@@ -197,10 +291,23 @@ function reducer(state: DuelState, action: Action): DuelState {
     }
     player.hand = player.hand.filter((item) => item.id !== card.id)
     player.mana -= card.mana
-    const newUnit: Unit = { ...card, currentHealth: card.health, summoningSick: true, attackedThisTurn: false }
+    const newUnit: Unit = {
+      ...card,
+      currentHealth: card.health,
+      summoningSick: true,
+      attackedThisTurn: false,
+      attacksUsed: 0,
+      maxAttacksPerTurn: 1,
+      jackBonusAvailable: card.kind === 'jack',
+      langrisBoostTurns: card.kind === 'langris' ? 3 : undefined,
+      immuneTurns: card.kind === 'zagred' ? 1 : 0,
+    }
     const boardIndex = Math.max(0, Math.min(action.boardIndex ?? player.board.length, player.board.length))
     player.board.splice(boardIndex, 0, newUnit)
     players[playerIndex] = player
+    players[enemyIndex] = { ...players[enemyIndex], board: [...players[enemyIndex].board] }
+    const enemies = players[enemyIndex].board.filter((unit) => (unit.banishedTurns ?? 0) <= 0)
+    const randomEnemy = () => enemies[Math.floor(Math.random() * enemies.length)]
 
     if (card.kind === 'mimosa') {
       player.board = player.board.map((unit) => ({ ...unit, currentHealth: Math.min(unit.health, unit.currentHealth + 3) }))
@@ -224,8 +331,173 @@ function reducer(state: DuelState, action: Action): DuelState {
       }
       return { ...state, players, selectedAttackerId: null, selectedFrom: null, message: 'Noelle entra en juego, pero no hay otro aliado que pueda recibir armadura.' }
     }
-    if (card.kind === 'yuno' && players[enemyIndex].board.length > 0) {
-      return { ...state, players, pendingYuno: true, pendingYunoUnitId: card.id, selectedAttackerId: null, selectedFrom: null, message: 'Yuno entra en juego. Selecciona una unidad rival para hacerle 1 de daño.' }
+    if (card.kind === 'noelle-valkyrie') {
+      player.board = player.board.map((unit) => ({ ...unit, armor: (unit.armor ?? 0) + 3 }))
+      return { ...state, players, selectedAttackerId: null, selectedFrom: null, message: 'Noelle (Valkiria) otorga 3 de armadura a todos tus aliados.' }
+    }
+    if (card.kind === 'yuno-boreas') {
+      const target = randomEnemy()
+      if (target && !hasEffectImmunity(target)) {
+        const damage = receiveDamage(target, newUnit, 2)
+        players[enemyIndex].board = players[enemyIndex].board.flatMap((unit) => unit.id === target.id ? recoverOrRemove({ ...unit, ...damage }) : [unit])
+      }
+      return { ...state, players, selectedAttackerId: null, selectedFrom: null, message: !target ? 'Yuno (Espíritu de Boreas) entra, pero no hay enemigos.' : hasEffectImmunity(target) ? `${target.name} es inmune al golpe de Yuno.` : `Yuno (Espíritu de Boreas) hace 2 de daño a ${target.name}.` }
+    }
+    if (card.kind === 'charmy') {
+      player.board = player.board.map((unit) => ({ ...unit, attack: unit.attack + 1 }))
+      return { ...state, players, selectedAttackerId: null, selectedFrom: null, message: 'Charmy entra y da +1 de ataque a todos tus aliados.' }
+    }
+    if (card.kind === 'fuegoleon') {
+      const target = randomEnemy()
+      const immune = target ? hasEffectImmunity(target) : false
+      if (target && !immune) players[enemyIndex].board = players[enemyIndex].board.map((unit) => unit.id === target.id ? { ...unit, burnTurns: 3 } : unit)
+      return { ...state, players, selectedAttackerId: null, selectedFrom: null, message: !target ? 'Fuegoleon entra, pero no hay enemigos para quemar.' : immune ? `${target.name} es inmune al fuego.` : `${target.name} queda quemado durante 3 turnos.` }
+    }
+    if (card.kind === 'julius') {
+      const targets = enemies.filter((unit) => !hasEffectImmunity(unit))
+      if (targets.length) players[enemyIndex].board = players[enemyIndex].board.map((unit) => targets.some((target) => target.id === unit.id) ? { ...unit, frozenTurns: 1 } : unit)
+      return { ...state, players, selectedAttackerId: null, selectedFrom: null, message: targets.length ? `Julius congela a todos los enemigos durante 1 turno.` : 'Julius entra, pero no hay enemigos vulnerables que congelar.' }
+    }
+    if (card.kind === 'asta-devil-union') {
+      const targets = randomSample(enemies.filter((unit) => !hasEffectImmunity(unit)), 2)
+      if (targets.length) {
+        const damageByTarget = new Map(targets.map((target) => [target.id, receiveDamage(target, newUnit, card.attack)]))
+        players[enemyIndex].board = players[enemyIndex].board.flatMap((unit) => {
+          const damage = damageByTarget.get(unit.id)
+          return damage ? recoverOrRemove({ ...unit, ...damage }) : [unit]
+        })
+      }
+      return { ...state, players, selectedAttackerId: null, selectedFrom: null, message: targets.length ? `Asta (Unión Demoníaca) golpea a ${targets.map((unit) => unit.name).join(' y ')} por ${card.attack} de daño.` : 'Asta entra, pero no hay enemigos vulnerables a los que golpear.' }
+    }
+    if (card.kind === 'fana') {
+      const marsIsPresent = player.board.some((unit) => unit.kind === 'mars')
+      player.board = player.board.map((unit) => {
+        if (unit.kind === 'mars' && !unit.marsFanaBonusApplied) return { ...unit, attack: unit.attack + 3, health: unit.health + 3, currentHealth: unit.currentHealth + 3, marsFanaBonusApplied: true }
+        if (unit.id === card.id && marsIsPresent && !unit.fanaMarsBonusApplied) return { ...unit, attack: unit.attack + 2, health: unit.health + 2, currentHealth: unit.currentHealth + 2, fanaMarsBonusApplied: true }
+        return unit
+      })
+      return { ...state, players, selectedAttackerId: null, selectedFrom: null, message: marsIsPresent ? 'Fana obtiene +2 de ataque y +2 de vida gracias a Mars.' : 'Fana entra en juego; su bonificación se activa si Mars está en tu campo.' }
+    }
+    if (card.kind === 'mars') {
+      const fanas = player.board.filter((unit) => unit.kind === 'fana')
+      player.board = player.board.map((unit) => {
+        if (unit.id === card.id && fanas.length) return { ...unit, attack: unit.attack + 3, health: unit.health + 3, currentHealth: unit.currentHealth + 3, marsFanaBonusApplied: true }
+        if (unit.kind === 'fana' && !unit.fanaMarsBonusApplied) return { ...unit, attack: unit.attack + 2, health: unit.health + 2, currentHealth: unit.currentHealth + 2, fanaMarsBonusApplied: true }
+        return unit
+      })
+      return { ...state, players, selectedAttackerId: null, selectedFrom: null, message: fanas.length ? `Mars y Fana se potencian mutuamente.` : 'Mars entra en juego.' }
+    }
+    if (card.kind === 'nozel' || card.kind === 'zenon-base' || card.kind === 'zenon-100') {
+      const armor = card.kind === 'nozel' ? 3 : card.kind === 'zenon-base' ? 4 : 6
+      player.board = player.board.map((unit) => unit.id === card.id ? { ...unit, armor } : unit)
+      return { ...state, players, selectedAttackerId: null, selectedFrom: null, message: `${card.name} entra con ${armor} de armadura.` }
+    }
+    if (card.kind === 'rhya') {
+      const strongestAlly = player.board.filter((unit) => unit.id !== card.id).sort((left, right) => right.attack - left.attack)[0]
+      if (strongestAlly) player.board = player.board.map((unit) => unit.id === card.id ? { ...unit, attack: strongestAlly.attack } : unit)
+      return { ...state, players, selectedAttackerId: null, selectedFrom: null, message: strongestAlly ? `Rhya copia los ${strongestAlly.attack} de ataque de ${strongestAlly.name}.` : 'Rhya entra, pero no tiene un aliado cuyo ataque copiar.' }
+    }
+    if (card.kind === 'lilith-naamah') {
+      const copiesToSummon = Math.min(1, 7 - player.board.length)
+      for (let copyIndex = 0; copyIndex < copiesToSummon; copyIndex += 1) {
+        player.board.push({ ...newUnit, id: `${card.id}-copy-${copyIndex + 1}`, displayId: `${card.displayId}-C${copyIndex + 1}`, summoningSick: true, attacksUsed: 0, attackedThisTurn: false })
+      }
+      return { ...state, players, selectedAttackerId: null, selectedFrom: null, message: copiesToSummon ? `Lilith y Naamah invocan ${copiesToSummon} copia${copiesToSummon === 1 ? '' : 's'}.` : 'No queda espacio en el campo para sus copias.' }
+    }
+    if (card.kind === 'rill') {
+      const count = Math.min(2, 7 - player.board.length)
+      for (let index = 0; index < count; index += 1) {
+        player.board.push({
+          ...card,
+          id: `${card.id}-decoy-${index + 1}`,
+          displayId: `${card.displayId}-D${index + 1}`,
+          kind: 'rill-decoy',
+          name: 'Señuelo de Rill',
+          attack: 0,
+          health: 1,
+          currentHealth: 1,
+          mana: 0,
+          armor: 0,
+          taunt: true,
+          ability: 'Provocar. 1 de vida y 0 de ataque.',
+          summoningSick: true,
+          attacksUsed: 0,
+          maxAttacksPerTurn: 1,
+          attackedThisTurn: false,
+        })
+      }
+      return { ...state, players, selectedAttackerId: null, selectedFrom: null, message: `Rill invoca ${count} señuelo${count === 1 ? '' : 's'} con Provocar.` }
+    }
+    if (card.kind === 'gauche') {
+      const closest = player.board.filter((unit) => unit.id !== card.id).sort((a, b) => Math.abs(player.board.indexOf(a) - player.board.indexOf(newUnit)) - Math.abs(player.board.indexOf(b) - player.board.indexOf(newUnit)))[0]
+      if (closest && player.board.length < 7) player.board.push({ ...closest, id: `${card.id}-clone`, displayId: `${closest.displayId}-C`, currentHealth: closest.currentHealth, summoningSick: true, attackedThisTurn: false, attacksUsed: 0, maxAttacksPerTurn: 1, jackBonusAvailable: closest.kind === 'jack', armor: closest.armor, reviveAvailable: closest.reviveAvailable })
+      return { ...state, players, selectedAttackerId: null, selectedFrom: null, message: closest ? `Gauche clona a ${closest.name}.` : 'Gauche entra, pero no hay un aliado que pueda clonar.' }
+    }
+    if (card.kind === 'secre') {
+      const allies = player.board.filter((unit) => unit.id !== card.id)
+      const ally = allies[Math.floor(Math.random() * allies.length)] ?? newUnit
+      player.board = player.board.map((unit) => unit.id === ally.id ? { ...unit, attack: unit.attack + 2, health: unit.health + 1, currentHealth: unit.currentHealth + 1 } : unit)
+      return { ...state, players, selectedAttackerId: null, selectedFrom: null, message: `Secre otorga +2 de ataque y +1 de vida a ${ally.name}.` }
+    }
+    if (card.kind === 'vanessa') {
+      const allies = player.board.filter((unit) => unit.id !== card.id)
+      const ally = allies[Math.floor(Math.random() * allies.length)] ?? newUnit
+      player.board = player.board.map((unit) => unit.id === ally.id ? { ...unit, reviveAvailable: true } : unit)
+      return { ...state, players, selectedAttackerId: null, selectedFrom: null, message: `Vanessa concede una resurrección a ${ally.name}.` }
+    }
+    if (card.kind === 'zora') {
+      player.board = player.board.map((unit) => unit.id === card.id ? { ...unit, zoraWard: true } : unit)
+      return { ...state, players, selectedAttackerId: null, selectedFrom: null, message: 'Zora prepara su trampa: anulará el primer ataque que reciba.' }
+    }
+    if (card.kind === 'gordon') {
+      const target = randomEnemy()
+      const immune = target ? hasEffectImmunity(target) : false
+      if (target && !immune) players[enemyIndex].board = players[enemyIndex].board.map((unit) => unit.id === target.id ? { ...unit, poisonTurns: 2 } : unit)
+      return { ...state, players, selectedAttackerId: null, selectedFrom: null, message: !target ? 'Gordon entra, pero no hay enemigos para envenenar.' : immune ? `${target.name} es inmune al veneno.` : `${target.name} queda envenenado durante 2 turnos.` }
+    }
+    if (card.kind === 'ursula') {
+      const target = randomEnemy()
+      const immune = target ? hasEffectImmunity(target) : false
+      if (target && !immune) {
+        players[enemyIndex].board = players[enemyIndex].board.map((unit) => unit.id === target.id ? { ...unit, cursedByUrsulaId: card.id } : unit)
+      }
+      return { ...state, players, selectedAttackerId: null, selectedFrom: null, message: !target ? 'Ursula entra, pero no hay enemigos para maldecir.' : immune ? `${target.name} es inmune a la maldición de Ursula.` : `Ursula maldice a ${target.name}; perderá 1 de vida al inicio de cada turno mientras ella siga viva.` }
+    }
+    if (card.kind === 'grey') {
+      const target = randomEnemy()
+      if (target && !hasEffectImmunity(target)) players[enemyIndex].board = players[enemyIndex].board.map((unit) => unit.id === target.id ? { ...unit, silenced: true } : unit)
+      return { ...state, players, selectedAttackerId: null, selectedFrom: null, message: target ? `${target.name} queda silenciado.` : 'Grey entra, pero no hay enemigos para silenciar.' }
+    }
+    if (card.kind === 'henry') {
+      const target = randomEnemy()
+      if (target && !hasEffectImmunity(target) && !target.silenced) players[enemyIndex].board = players[enemyIndex].board.map((unit) => unit.id === target.id ? { ...unit, attack: 1, health: 1, currentHealth: 1 } : unit)
+      return { ...state, players, selectedAttackerId: null, selectedFrom: null, message: target ? `Henry reduce las estadísticas de ${target.name} a 1/1.` : 'Henry entra, pero no hay enemigos para debilitar.' }
+    }
+    if (card.kind === 'charlotte') {
+      const targets = randomSample(enemies.filter((unit) => !hasEffectImmunity(unit)), 2)
+      if (targets.length) players[enemyIndex].board = players[enemyIndex].board.map((unit) => targets.some((target) => target.id === unit.id) ? { ...unit, rootedTurns: 2 } : unit)
+      return { ...state, players, selectedAttackerId: null, selectedFrom: null, message: targets.length ? `Charlotte enraíza a ${targets.map((unit) => unit.name).join(' y ')} durante 2 turnos.` : 'Charlotte entra, pero no hay enemigos vulnerables que enraizar.' }
+    }
+    if (card.kind === 'dante-base' || card.kind === 'dante-100') {
+      const reduction = card.kind === 'dante-100' ? 2 : 1
+      const targets = randomSample(enemies.filter((unit) => !hasEffectImmunity(unit)), 2)
+      if (targets.length) players[enemyIndex].board = players[enemyIndex].board.flatMap((unit) => {
+        if (!targets.some((target) => target.id === unit.id)) return [unit]
+        return recoverOrRemove({ ...unit, attack: Math.max(0, unit.attack - reduction), health: Math.max(0, unit.health - reduction), currentHealth: unit.currentHealth - reduction })
+      })
+      return { ...state, players, selectedAttackerId: null, selectedFrom: null, message: targets.length ? `${card.name} reduce en ${reduction} el ataque y la vida de ${targets.map((unit) => unit.name).join(' y ')}.` : `${card.name} entra, pero no hay enemigos vulnerables.` }
+    }
+    if (card.kind === 'dorothy') {
+      const targets = randomSample(enemies.filter((unit) => !hasEffectImmunity(unit)), 1)
+      if (targets.length) players[enemyIndex].board = players[enemyIndex].board.flatMap((unit) => unit.id === targets[0].id ? recoverOrRemove({ ...unit, currentHealth: 0 }) : [unit])
+      return { ...state, players, selectedAttackerId: null, selectedFrom: null, message: targets.length ? `Dorothy destruye a ${targets[0].name}.` : 'Dorothy entra, pero no hay enemigos vulnerables que destruir.' }
+    }
+    if (card.kind === 'yuno' || card.kind === 'yuno-adult' || card.kind === 'magna' || card.kind === 'finral') {
+      if (enemies.length > 0) {
+        const effect = card.kind === 'magna' ? 'magna' : card.kind === 'finral' ? 'finral' : 'damage'
+        const instruction = effect === 'magna' ? 'elige un rival para copiar sus estadísticas' : effect === 'finral' ? 'elige un rival para desterrarlo durante 2 turnos' : `elige un rival para hacerle ${card.kind === 'yuno-adult' ? 2 : 1} de daño`
+        return { ...state, players, pendingYuno: true, pendingYunoUnitId: card.id, selectedAttackerId: null, selectedFrom: null, message: `${card.name} entra en juego: ${instruction}.` }
+      }
     }
     return { ...state, players, selectedAttackerId: null, selectedFrom: null, message: `${card.name} entra en juego. No podrá atacar hasta tu siguiente turno.` }
   }
@@ -233,18 +505,32 @@ function reducer(state: DuelState, action: Action): DuelState {
   if (action.type === 'YUNO_TARGET' && state.phase === 'turn' && state.pendingYuno) {
     const enemyIndex = (1 - state.currentPlayer) as 0 | 1
     const players = [...state.players] as [DuelPlayer, DuelPlayer]
-    const enemy = { ...players[enemyIndex] }
+    players[enemyIndex] = { ...players[enemyIndex], board: [...players[enemyIndex].board] }
+    players[state.currentPlayer] = { ...players[state.currentPlayer], board: [...players[state.currentPlayer].board] }
+    const enemy = players[enemyIndex]
     const target = enemy.board.find((unit) => unit.id === action.targetId)
     if (!target) return state
-    if (target.kind === 'asta') {
-      return { ...state, pendingYuno: false, pendingYunoUnitId: null, message: 'Asta es inmune al efecto de Yuno.' }
+    const source = state.players[state.currentPlayer].board.find((unit) => unit.id === state.pendingYunoUnitId)
+    const effect = source?.kind === 'magna' ? 'magna' : source?.kind === 'finral' ? 'finral' : 'damage'
+    if (hasEffectImmunity(target)) {
+      return { ...state, pendingYuno: false, pendingYunoUnitId: null, message: `${target.name} es inmune a efectos secundarios.` }
     }
-    const yunoSource = state.players[state.currentPlayer].board.find((unit) => unit.id === state.pendingYunoUnitId)
-    const damage = yunoSource ? receiveDamage(target, yunoSource, 1) : { currentHealth: target.currentHealth - 1, armor: target.armor ?? 0 }
+    if (effect === 'magna' && source) {
+      players[state.currentPlayer].board = players[state.currentPlayer].board.map((unit) => unit.id === source.id
+        ? { ...unit, attack: target.attack, health: target.health, currentHealth: target.currentHealth, chainedTargetId: target.id }
+        : unit)
+      return { ...state, players, pendingYuno: false, pendingYunoUnitId: null, message: `Magna se enlaza a ${target.name} y copia sus estadísticas.` }
+    }
+    if (effect === 'finral') {
+      players[enemyIndex].board = players[enemyIndex].board.map((unit) => unit.id === target.id ? { ...unit, banishedTurns: 2 } : unit)
+      return { ...state, players, pendingYuno: false, pendingYunoUnitId: null, message: `${target.name} desaparece durante 2 turnos.` }
+    }
+    const damageAmount = source?.kind === 'yuno-adult' ? 2 : 1
+    const damage = source ? receiveDamage(target, source, damageAmount) : { currentHealth: target.currentHealth - damageAmount, armor: target.armor ?? 0 }
     const hp = damage.currentHealth
-    enemy.board = hp <= 0
-      ? enemy.board.filter((unit) => unit.id !== target.id)
-      : enemy.board.map((unit) => unit.id === target.id ? { ...unit, ...damage } : unit)
+    enemy.board = enemy.board.flatMap((unit) => unit.id === target.id
+      ? recoverOrRemove({ ...unit, ...damage })
+      : [unit])
     players[enemyIndex] = enemy
     return {
       ...state,
@@ -252,7 +538,7 @@ function reducer(state: DuelState, action: Action): DuelState {
       pendingYuno: false,
       pendingYunoUnitId: null,
       message: hp < target.currentHealth
-        ? `${target.name} recibe 1 de daño de Yuno.`
+        ? `${target.name} recibe ${damageAmount} de daño de Yuno.`
         : damage.armor < (target.armor ?? 0) ? `La armadura de ${target.name} absorbe el ataque de Yuno.` : `El ataque de Yuno no hace daño a ${target.name}.`,
     }
   }
@@ -261,19 +547,26 @@ function reducer(state: DuelState, action: Action): DuelState {
     const player = state.players[state.currentPlayer]
     const unit = player.board.find((item) => item.id === action.unitId)
     if (!unit) return state
-    const existingOrder = state.attacks.find((attack) => attack.attackerId === unit.id)
-    if (existingOrder) {
+    const existingOrders = state.attacks.filter((attack) => attack.attackerId === unit.id)
+    if (existingOrders.length >= attackLimit(unit)) {
+      const editedOrder = existingOrders[existingOrders.length - 1]
       return {
         ...state,
-        attacks: state.attacks.filter((attack) => attack.attackerId !== unit.id),
+        attacks: state.attacks.filter((attack) => attack.id !== editedOrder.id),
         selectedAttackerId: unit.id, selectedFrom: action.from,
-        message: `${unit.name}: elige el nuevo objetivo para editar su ataque.`,
+        message: `${unit.name}: elige el nuevo objetivo para editar ese ataque.`,
       }
     }
     if (!canAttack(unit)) {
-      return { ...state, selectedAttackerId: null, selectedFrom: null, message: unit.summoningSick ? 'Esa unidad acaba de entrar en juego; podrá atacar en tu siguiente turno.' : 'Esa unidad ya tiene un ataque preparado o ya atacó este turno.' }
+      const message = unit.summoningSick
+        ? 'Esa unidad acaba de entrar en juego; podrá atacar en tu siguiente turno.'
+        : (unit.rootedTurns ?? 0) > 0 ? 'Esa unidad está enraizada y no puede atacar este turno.'
+          : (unit.frozenTurns ?? 0) > 0 ? 'Esa unidad está congelada y no puede atacar este turno.'
+            : 'Esa unidad ya tiene todos sus ataques preparados o ya atacó este turno.'
+      return { ...state, selectedAttackerId: null, selectedFrom: null, message }
     }
-    return { ...state, selectedAttackerId: unit.id, selectedFrom: action.from, message: `${unit.name} seleccionada. Apunta a una unidad rival o a su héroe.` }
+    const nextAttack = existingOrders.length + 1
+    return { ...state, selectedAttackerId: unit.id, selectedFrom: action.from, message: `${unit.name} seleccionada para ${nextAttack > 1 ? `su ataque ${nextAttack}` : 'atacar'}. Apunta a una unidad rival o a su héroe.` }
   }
 
   if (action.type === 'CHOOSE_TARGET' && state.phase === 'turn' && state.selectedAttackerId && !state.pendingYuno) {
@@ -287,7 +580,10 @@ function reducer(state: DuelState, action: Action): DuelState {
       return { ...state, selectedAttackerId: null, selectedFrom: null, message: 'El atacante ya no está disponible. Selecciona otra unidad.' }
     }
     const target = action.targetId ? enemy.board.find((unit) => unit.id === action.targetId) : null
+    const plannedByAttacker = state.attacks.filter((item) => item.attackerId === attacker.id).length
+    if (plannedByAttacker >= attackLimit(attacker)) return { ...state, selectedAttackerId: null, selectedFrom: null, message: `${attacker.name} ya tiene todos sus ataques preparados.` }
     const order: AttackOrder = {
+      id: `${attacker.id}-attack-${plannedByAttacker + 1}`,
       attackerId: attacker.id,
       attacker: { ...attacker },
       targetId: action.targetId,
@@ -303,11 +599,11 @@ function reducer(state: DuelState, action: Action): DuelState {
       : attacker.attack
     return {
       ...state,
-      attacks: [...state.attacks.filter((item) => item.attackerId !== attacker.id), order],
+      attacks: [...state.attacks, order],
       selectedAttackerId: null, selectedFrom: null,
       message: target
-          ? `Ataque preparado: ${attacker.name} → ${target.name} (${plannedDamage} de daño). Se aplicará al terminar el turno.`
-        : `Ataque preparado: ${attacker.name} → héroe rival (${attacker.attack} de daño). Se aplicará al terminar el turno.`,
+        ? `Ataque ${plannedByAttacker + 1} preparado: ${attacker.name} → ${target.name} (${plannedDamage} de daño). Se aplicará al terminar el turno.`
+        : `Ataque ${plannedByAttacker + 1} preparado: ${attacker.name} → héroe rival (${attacker.attack} de daño). Se aplicará al terminar el turno.`,
     }
   }
 
@@ -320,7 +616,7 @@ function reducer(state: DuelState, action: Action): DuelState {
   if (action.type === 'RESOLVE_ATTACK' && state.phase === 'resolving') {
     const players: [DuelPlayer, DuelPlayer] = state.players.map((player) => ({
       ...player,
-      board: player.board.filter((unit) => unit.currentHealth > 0),
+      board: player.board.flatMap(recoverOrRemove),
     })) as [DuelPlayer, DuelPlayer]
     const nextIndex = state.resolutionIndex + 1
     if (nextIndex < state.attacks.length) return { ...state, players, resolutionIndex: nextIndex }
@@ -353,6 +649,7 @@ export function LocalDuelPage({ initialPlayers }: { initialPlayers: [InitialPlay
   const [aimTargetValid, setAimTargetValid] = useState(false)
   const [, refreshViewport] = useState(0)
   const [arrowPositions, setArrowPositions] = useState<Record<string, { from: Point; to: Point }>>({})
+  const [chainPositions, setChainPositions] = useState<Record<string, { from: Point; to: Point }>>({})
   const [flight, setFlight] = useState<{ from: Point; to: Point; card: Unit; key: number } | null>(null)
   const [entryStrike, setEntryStrike] = useState<{ from: Point; to: Point; card: Unit; failed: boolean; key: number } | null>(null)
   const [failureFlash, setFailureFlash] = useState<{ point: Point; key: number } | null>(null)
@@ -419,7 +716,7 @@ export function LocalDuelPage({ initialPlayers }: { initialPlayers: [InitialPlay
         const targetElement = attack.targetId
           ? units.current.get(attack.targetId) ?? null
           : heroes.current.get(enemyIndex) ?? null
-        positions[attack.attackerId] = {
+        positions[attack.id] = {
           from,
           to: center(targetElement) ?? toViewportPoint(attack.to),
         }
@@ -432,6 +729,14 @@ export function LocalDuelPage({ initialPlayers }: { initialPlayers: [InitialPlay
         }
       }
       setArrowPositions(positions)
+      const chains: Record<string, { from: Point; to: Point }> = {}
+      for (const unit of state.players.flatMap((player) => player.board)) {
+        if (!unit.chainedTargetId) continue
+        const from = center(units.current.get(unit.id) ?? null)
+        const to = center(units.current.get(unit.chainedTargetId) ?? null)
+        if (from && to) chains[unit.id] = { from: toViewportPoint(from), to: toViewportPoint(to) }
+      }
+      setChainPositions(chains)
 
       if (state.phase !== 'resolving' || !currentOrder) return
 
@@ -452,7 +757,7 @@ export function LocalDuelPage({ initialPlayers }: { initialPlayers: [InitialPlay
       window.removeEventListener('scroll', handleViewportChange, true)
       window.removeEventListener('resize', handleViewportChange)
     }
-  }, [currentOrder, state.phase, state.attacks, state.selectedAttackerId, state.selectedFrom, state.pendingYuno, state.pendingYunoUnitId, aimingUnitId, enemyIndex, active.board])
+  }, [currentOrder, state.phase, state.attacks, state.players, state.selectedAttackerId, state.selectedFrom, state.pendingYuno, state.pendingYunoUnitId, aimingUnitId, enemyIndex, active.board])
 
   function onPointerMove(event: PointerEvent<HTMLElement>) {
     setPointer({ x: event.clientX, y: event.clientY })
@@ -478,7 +783,7 @@ export function LocalDuelPage({ initialPlayers }: { initialPlayers: [InitialPlay
     const to = center(targetElement)
     if (source && from && to) {
       entryStrikeIndex.current += 1
-      setEntryStrike({ from, to, card: source, failed: target.kind === 'asta', key: entryStrikeIndex.current })
+        setEntryStrike({ from, to, card: source, failed: hasEffectImmunity(target), key: entryStrikeIndex.current })
     }
   }
 
@@ -552,7 +857,7 @@ export function LocalDuelPage({ initialPlayers }: { initialPlayers: [InitialPlay
         ref={(element) => { if (element) units.current.set(unit.id, element); else units.current.delete(unit.id) }}
         key={unit.id}
         type="button"
-        className={`duel-unit kind-${unit.kind}${canAttack(unit) && isOwn ? ' unit-ready' : ''}${isSelected ? ' unit-selected' : ''}${isPlanned ? ' unit-planned' : ''}${canTarget ? ' unit-targetable' : ''}${isCurrentAttacker ? ' unit-attacking' : ''}${isCurrentTarget ? ' unit-hit' : ''}${isCurrentDeath ? ' unit-doomed' : ''}${hasArmorAura ? ' unit-armored' : ''}${isShieldBreaking ? ' unit-shield-breaking' : ''}${isPendingEntryAttack ? ' unit-entry-pending' : ''}`}
+        className={`duel-unit kind-${unit.kind}${canAttack(unit) && isOwn ? ' unit-ready' : ''}${isSelected ? ' unit-selected' : ''}${isPlanned ? ' unit-planned' : ''}${canTarget ? ' unit-targetable' : ''}${isCurrentAttacker ? ' unit-attacking' : ''}${isCurrentTarget ? ' unit-hit' : ''}${isCurrentDeath ? ' unit-doomed' : ''}${hasArmorAura ? ' unit-armored' : ''}${isShieldBreaking ? ' unit-shield-breaking' : ''}${isPendingEntryAttack ? ' unit-entry-pending' : ''}${unit.silenced ? ' unit-silenced' : ''}${(unit.poisonTurns ?? 0) > 0 ? ' unit-poisoned' : ''}${unit.chainedTargetId ? ' unit-chained' : ''}`}
         disabled={disabled}
         title={unit.ability}
         onClick={(event) => {
@@ -566,7 +871,8 @@ export function LocalDuelPage({ initialPlayers }: { initialPlayers: [InitialPlay
           }
           else if (state.pendingYuno) {
             animateEntryAttack(unit, event.currentTarget)
-            dispatch({ type: 'YUNO_TARGET', targetId: unit.id })
+            const source = active.board.find((item) => item.id === state.pendingYunoUnitId)
+            dispatch({ type: 'YUNO_TARGET', targetId: unit.id, effect: source?.kind === 'magna' ? 'magna' : source?.kind === 'finral' ? 'finral' : 'damage' })
           }
           else if (state.selectedAttackerId) dispatch({ type: 'CHOOSE_TARGET', targetId: unit.id, to: pointFrom(event.currentTarget), luckRoll: Math.random() })
           else setPreviewCard(unit)
@@ -578,6 +884,16 @@ export function LocalDuelPage({ initialPlayers }: { initialPlayers: [InitialPlay
         <span className="duel-unit-mana">{unit.mana}</span>
         {hasArmorAura && <span className="duel-armor-badge">ARM {armorToDisplay}</span>}
         {unit.taunt && <span className="duel-taunt">PROVOCAR</span>}
+        {unit.taunt && <span className="duel-taunt-shield" aria-hidden="true" />}
+        {unit.silenced && <span className="duel-status-badge">SILENCIADO</span>}
+        {(unit.poisonTurns ?? 0) > 0 && <span className="duel-status-badge status-poison">VENENO {unit.poisonTurns}</span>}
+        {(unit.burnTurns ?? 0) > 0 && <span className="duel-status-badge status-burn">QUEMADO {unit.burnTurns}</span>}
+        {(unit.rootedTurns ?? 0) > 0 && <span className="duel-status-badge status-root">ENRAIZADO</span>}
+        {(unit.frozenTurns ?? 0) > 0 && <span className="duel-status-badge status-freeze">CONGELADO</span>}
+        {(unit.immuneTurns ?? 0) > 0 && <span className="duel-status-badge status-freeze">INMUNE</span>}
+        {unit.kind === 'langris' && (unit.langrisBoostTurns ?? 0) > 0 && <span className="duel-status-badge status-langris">+1 ATQ · {unit.langrisBoostTurns}</span>}
+        {unit.reviveAvailable && <span className="duel-status-badge status-revive">REVIVE</span>}
+        {unit.zoraWard && <span className="duel-status-badge status-ward">TRAMPA</span>}
         <strong>{unit.name}</strong>
         <span className="duel-unit-stats"><b>{unit.attack} ATQ</b><b>{unit.currentHealth}/{unit.health} VIDA</b></span>
         {isPlanned && <span className="duel-planned-label">ATAQUE PREPARADO</span>}
@@ -626,9 +942,12 @@ export function LocalDuelPage({ initialPlayers }: { initialPlayers: [InitialPlay
       <svg className="duel-arrows" aria-hidden="true">
         <defs><marker id="attack-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" /></marker></defs>
         {state.attacks.map((attack) => {
-          const position = arrowPositions[attack.attackerId] ?? { from: toViewportPoint(attack.from), to: toViewportPoint(attack.to) }
-          return <line key={attack.attackerId} x1={position.from.x} y1={position.from.y} x2={position.to.x} y2={position.to.y} className="planned-arrow" markerEnd="url(#attack-arrow)" />
+          const position = arrowPositions[attack.id] ?? { from: toViewportPoint(attack.from), to: toViewportPoint(attack.to) }
+          return <line key={attack.id} x1={position.from.x} y1={position.from.y} x2={position.to.x} y2={position.to.y} className="planned-arrow" markerEnd="url(#attack-arrow)" />
         })}
+        {Object.entries(chainPositions).map(([id, position]) =>
+          <line key={`chain-${id}`} x1={position.from.x} y1={position.from.y} x2={position.to.x} y2={position.to.y} className="magna-chain-link" />,
+        )}
         {aimingUnitId && arrowPositions.selected && (
           <>
             <line x1={arrowPositions.selected.from.x} y1={arrowPositions.selected.from.y} x2={pointer.x} y2={pointer.y} className={`aim-arrow${state.pendingYuno ? ' entry-aim-arrow' : ''}`} markerEnd="url(#attack-arrow)" />
@@ -676,13 +995,13 @@ export function LocalDuelPage({ initialPlayers }: { initialPlayers: [InitialPlay
           <span className="duel-mana">{enemy.mana}/{enemy.maxMana} MANÁ</span>
         </div>
         <div className="duel-row enemy-row">
-          {enemy.board.length ? enemy.board.map((unit) => renderUnit(unit, false)) : <span className="duel-empty">El campo rival está vacío</span>}
+          {enemy.board.filter((unit) => (unit.banishedTurns ?? 0) <= 0).length ? enemy.board.filter((unit) => (unit.banishedTurns ?? 0) <= 0).map((unit) => renderUnit(unit, false)) : <span className="duel-empty">El campo rival está vacío</span>}
         </div>
         <div className="duel-midline"><span>VS</span></div>
         <div className={`duel-row own-row${boardDropActive ? ' own-row-drop-active' : ''}`}>
           {active.board.length || (boardDropActive && draggingCardId) ? (
             <>
-              {active.board.map((unit, index) => (
+              {active.board.filter((unit) => (unit.banishedTurns ?? 0) <= 0).map((unit, index) => (
                 <Fragment key={unit.id}>
                   {boardDropActive && draggedCard && dropInsertionIndex === index && renderDropPreview(draggedCard)}
                   {renderUnit(unit, true)}
