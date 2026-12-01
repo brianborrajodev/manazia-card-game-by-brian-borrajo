@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { getCardArtwork } from '../components/cardArtwork'
 import '../styles/InitialSelectionPage.css'
 
-type CardKind = 'asta' | 'mimosa' | 'yuno' | 'noelle' | 'yami' | 'vangeance' | 'luck'
+type CardKind = 'asta' | 'mimosa' | 'yuno' | 'noelle' | 'noelle-valkyrie' | 'yuno-boreas' | 'yami' | 'vangeance' | 'luck' | 'magna' | 'charmy' | 'finral' | 'gauche' | 'gordon' | 'grey' | 'henry' | 'nacht' | 'secre' | 'vanessa' | 'zora' | 'asta-adult' | 'asta-devil-union' | 'yuno-adult' | 'charlotte' | 'dante-base' | 'dante-100' | 'dorothy' | 'fana' | 'mars' | 'fuegoleon' | 'jack' | 'julius' | 'kaiser' | 'klaus' | 'langris' | 'licht' | 'lilith-naamah' | 'megicula' | 'nozel' | 'patry' | 'rhya' | 'rill' | 'vanica-base' | 'vanica-100' | 'vetto' | 'zagred' | 'zenon-base' | 'zenon-100' | 'rill-decoy' | 'mereoleona' | 'sekke' | 'ursula'
 export type InitialCard = {
   id: string
   displayId: string
@@ -15,6 +15,24 @@ export type InitialCard = {
   ability: string
   armor?: number
   taunt?: boolean
+  poisonTurns?: number
+  rootedTurns?: number
+  burnTurns?: number
+  frozenTurns?: number
+  langrisBoostTurns?: number
+  jackBonusAvailable?: boolean
+  maxAttacksPerTurn?: number
+  attacksUsed?: number
+  immuneTurns?: number
+  cursedByUrsulaId?: string
+  marsFanaBonusApplied?: boolean
+  fanaMarsBonusApplied?: boolean
+  silenced?: boolean
+  reviveAvailable?: boolean
+  revived?: boolean
+  banishedTurns?: number
+  zoraWard?: boolean
+  chainedTargetId?: string
 }
 export type InitialPlayer = { name: string; deck: InitialCard[]; hand: InitialCard[] }
 type Card = InitialCard
@@ -22,24 +40,73 @@ type Player = InitialPlayer
 type SelectionState = {
   players: [Player, Player]
   currentPlayer: 0 | 1
-  phase: 'selection' | 'handoff' | 'complete'
+  phase: 'deck-selection' | 'deck-handoff' | 'selection' | 'handoff' | 'mulligan-handoff' | 'complete'
   timer: number
   selectedCardId: string | null
+  selectedDeckIds: string[]
 }
 type Action =
+  | { type: 'SELECT_DECK_CARD'; cardId: string }
+  | { type: 'CONFIRM_DECK' }
+  | { type: 'PASS_DECK_DEVICE' }
   | { type: 'SELECT_CARD'; cardId: string }
   | { type: 'CONFIRM' }
   | { type: 'PASS_DEVICE' }
+  | { type: 'PASS_MULLIGAN_DEVICE' }
   | { type: 'TICK' }
 
 const CARD_TEMPLATES: Omit<Card, 'id' | 'displayId'>[] = [
   { kind: 'asta', name: 'Asta (Versión niño)', attack: 1, health: 3, mana: 1, ability: 'Inmune a efectos secundarios.' },
   { kind: 'yuno', name: 'Yuno (Versión niño)', attack: 3, health: 3, mana: 2, ability: 'Al entrar, hace 1 de daño a una carta rival.' },
+  { kind: 'sekke', name: 'Sekke Bronzazza', attack: 1, health: 2, mana: 2, armor: 1, ability: 'Tiene 1 de armadura.' },
+  { kind: 'grey', name: 'Grey', attack: 1, health: 2, mana: 3, ability: 'Al entrar, silencia a un enemigo aleatorio y anula su pasiva.' },
+  { kind: 'gordon', name: 'Gordon Agrippa', attack: 2, health: 4, mana: 4, ability: 'Al entrar, envenena a un enemigo aleatorio durante 2 turnos: pierde 1 de vida al inicio de cada turno.' },
+  { kind: 'gauche', name: 'Gauche Adlai', attack: 2, health: 4, mana: 4, ability: 'Al entrar, clona al aliado más cercano.' },
+  { kind: 'finral', name: 'Finral Roulacase', attack: 1, health: 4, mana: 4, ability: 'Al entrar, destierra a un rival seleccionado durante 2 turnos.' },
+  { kind: 'fana', name: 'Fana', attack: 3, health: 2, mana: 4, ability: 'Si Mars está en tu campo, Fana obtiene +2 de ataque y +2 de vida.' },
+  { kind: 'mars', name: 'Mars', attack: 3, health: 4, mana: 4, ability: 'Si Fana está en tu campo, obtiene +3 de ataque y +3 de vida al entrar.' },
+  { kind: 'klaus', name: 'Klaus Lunettes', attack: 2, health: 3, mana: 4, armor: 2, taunt: true, ability: 'Al entrar, obtiene 2 de armadura y Provocar.' },
+  { kind: 'henry', name: 'Henry Legolant', attack: 1, health: 1, mana: 4, ability: 'Al entrar, reduce a un enemigo aleatorio a 1 de ataque y 1 de vida.' },
   { kind: 'noelle', name: 'Noelle', attack: 4, health: 3, mana: 4, ability: 'Al entrar, añade 2 de armadura al aliado más cercano.' },
+  { kind: 'secre', name: 'Secre Swallowtail', attack: 3, health: 3, mana: 4, ability: 'Al entrar, otorga +2 de ataque y +1 de vida a un aliado aleatorio.' },
+  { kind: 'vanessa', name: 'Vanessa Enoteca', attack: 2, health: 3, mana: 4, ability: 'Al entrar, concede una resurrección a un aliado aleatorio.' },
+  { kind: 'zora', name: 'Zora Ideale', attack: 3, health: 3, mana: 4, ability: 'El primer ataque que recibe es anulado.' },
   { kind: 'mimosa', name: 'Mimosa', attack: 1, health: 5, mana: 5, ability: 'Al entrar, cura 3 puntos de vida a todos los aliados.' },
   { kind: 'luck', name: 'Luck Voltia', attack: 5, health: 4, mana: 5, ability: 'Tiene un 30% de probabilidades de hacer fallar el ataque rival contra él.' },
+  { kind: 'asta-adult', name: 'Asta', attack: 5, health: 5, mana: 5, ability: 'Inmune a efectos secundarios.' },
+  { kind: 'magna', name: 'Magna Swing', attack: 1, health: 1, mana: 5, ability: 'Al entrar, elige un rival: se enlaza con una cadena azul y copia su ataque y vida.' },
+  { kind: 'yuno-adult', name: 'Yuno', attack: 6, health: 4, mana: 5, ability: 'Al entrar, hace 2 de daño a un rival seleccionado.' },
+  { kind: 'langris', name: 'Langris Vaude', attack: 4, health: 4, mana: 5, ability: 'Al comienzo de sus próximos 3 turnos, obtiene +1 de ataque.' },
+  { kind: 'rhya', name: 'Rhya', attack: 3, health: 4, mana: 5, ability: 'Al entrar, copia el ataque del aliado más fuerte.' },
+  { kind: 'ursula', name: 'Ursula', attack: 3, health: 2, mana: 5, ability: 'Al entrar, maldice a un enemigo aleatorio: pierde 1 de vida al inicio de cada turno mientras Ursula siga viva.' },
+  { kind: 'vetto', name: 'Vetto', attack: 4, health: 6, mana: 5, taunt: true, ability: 'Provocar: los enemigos deben atacarlo primero.' },
+  { kind: 'charmy', name: 'Charmy Pappitson', attack: 5, health: 4, mana: 6, ability: 'Al entrar, otorga +1 de ataque a todos tus aliados.' },
+  { kind: 'nacht', name: 'Nacht Faust', attack: 5, health: 4, mana: 6, ability: 'La unidad que lo mate también muere.' },
+  { kind: 'vanica-base', name: 'Vanica (Base)', attack: 4, health: 4, mana: 6, ability: 'Al atacar a un enemigo, absorbe 1 de vida.' },
+  { kind: 'charlotte', name: 'Charlotte Roselei', attack: 3, health: 6, mana: 7, ability: 'Enraíza a 2 enemigos aleatorios durante 2 turnos; no podrán atacar.' },
+  { kind: 'dante-base', name: 'Dante (Base)', attack: 2, health: 9, mana: 7, ability: 'Reduce en 1 el ataque y la vida de 2 enemigos aleatorios.' },
+  { kind: 'dorothy', name: 'Dorothy Unsworth', attack: 1, health: 5, mana: 7, ability: 'Destruye a un enemigo aleatorio al entrar.' },
+  { kind: 'fuegoleon', name: 'Fuegoleon Vermillion', attack: 7, health: 4, mana: 7, ability: 'Quema a un enemigo aleatorio durante 3 turnos; pierde 1 de vida al inicio de cada turno.' },
+  { kind: 'jack', name: 'Jack the Ripper', attack: 8, health: 4, mana: 7, ability: 'En su primer turno listo para atacar, puede atacar 2 veces.' },
+  { kind: 'mereoleona', name: 'Mereoleona Vermillion', attack: 5, health: 5, mana: 7, ability: 'Al comienzo de cada turno, obtiene +1 de ataque hasta un máximo de 10.' },
+  { kind: 'kaiser', name: 'Kaiser Granvorka', attack: 3, health: 10, mana: 7, taunt: true, ability: 'Provocar: los enemigos deben atacarlo primero.' },
+  { kind: 'nozel', name: 'Nozel Silva', attack: 5, health: 7, mana: 7, armor: 3, ability: 'Al entrar, obtiene 3 de armadura.' },
+  { kind: 'patry', name: 'Patry', attack: 7, health: 5, mana: 7, ability: 'Tiene un 10% de probabilidades de esquivar los ataques recibidos.' },
+  { kind: 'rill', name: 'Rill Boismortier', attack: 7, health: 4, mana: 7, ability: 'Al entrar, crea 2 señuelos con Provocar, 1 de vida y 0 de ataque.' },
+  { kind: 'zenon-base', name: 'Zenon (Base)', attack: 5, health: 7, mana: 7, armor: 4, ability: 'Al entrar, obtiene 4 de armadura.' },
+  { kind: 'vanica-100', name: 'Vanica (100%)', attack: 6, health: 5, mana: 8, ability: 'Al atacar a un enemigo, absorbe 2 de vida.' },
   { kind: 'vangeance', name: 'William Vangeance', attack: 6, health: 9, mana: 8, ability: 'Al entrar, fortalece a todos tus aliados con +3 de ataque.' },
   { kind: 'yami', name: 'Yami Sukehiro', attack: 8, health: 8, mana: 8, ability: 'Sus ataques ignoran la armadura de las unidades rivales.' },
+  { kind: 'zagred', name: 'Zagred', attack: 5, health: 6, mana: 8, ability: 'Es inmune durante su primer turno en el campo.' },
+  { kind: 'licht', name: 'Licht', attack: 7, health: 8, mana: 9, ability: 'Cuando un enemigo lo daña, recibe 2 de daño de Licht.' },
+  { kind: 'noelle-valkyrie', name: 'Noelle (Valkiria)', attack: 6, health: 4, mana: 9, ability: 'Al entrar, otorga 3 de armadura a todos tus aliados.' },
+  { kind: 'zenon-100', name: 'Zenon (100%)', attack: 6, health: 8, mana: 10, armor: 6, ability: 'Al entrar, obtiene 6 de armadura.' },
+  { kind: 'yuno-boreas', name: 'Yuno (Espíritu de Boreas)', attack: 7, health: 7, mana: 10, ability: 'Al entrar, hace 2 de daño a un enemigo aleatorio. Tiene un 10% de probabilidades de esquivar ataques recibidos.' },
+  { kind: 'dante-100', name: 'Dante (100%)', attack: 4, health: 10, mana: 11, ability: 'Resta 2 de ataque y 2 de vida a 2 enemigos aleatorios.' },
+  { kind: 'julius', name: 'Julius Novachrono', attack: 5, health: 10, mana: 11, ability: 'Congela a todos los enemigos durante 1 turno; no podrán atacar.' },
+  { kind: 'asta-devil-union', name: 'Asta (Unión Demoníaca)', attack: 6, health: 8, mana: 11, ability: 'Ignora efectos secundarios. Al entrar, golpea a 2 enemigos aleatorios.' },
+  { kind: 'lilith-naamah', name: 'Lilith y Naamah', attack: 5, health: 9, mana: 11, ability: 'Al entrar, se duplica e invoca una segunda copia.' },
+  { kind: 'megicula', name: 'Megicula', attack: 4, health: 10, mana: 11, ability: 'Al atacar a un enemigo, hace 1 de daño a sus aliados adyacentes.' },
 ]
 
 function shuffle<T,>(items: T[]): T[] {
@@ -53,16 +120,12 @@ function shuffle<T,>(items: T[]): T[] {
 
 function makePlayer(name: string, playerIndex: number, matchId: string): Player {
   const playerTag = playerIndex === 0 ? 'A' : 'B'
-  const cardsPerType = Math.floor(30 / CARD_TEMPLATES.length)
-  const extraCopies = 30 % CARD_TEMPLATES.length
-  const deck = shuffle(CARD_TEMPLATES.flatMap((template, templateIndex) =>
-    Array.from({ length: cardsPerType + (templateIndex < extraCopies ? 1 : 0) }, (_, copyIndex) => ({
-      ...template,
-      id: `${matchId}-${playerTag}-${String(templateIndex * 30 + copyIndex + 1).padStart(3, '0')}`,
-      displayId: `${playerTag}-${String(templateIndex * 30 + copyIndex + 1).padStart(3, '0')}`,
-    })),
-  ))
-  return { name, hand: deck.splice(0, 3), deck }
+  const collection = CARD_TEMPLATES.map((template, index) => ({
+    ...template,
+    id: `${matchId}-${playerTag}-${String(index + 1).padStart(2, '0')}`,
+    displayId: `${playerTag}-${String(index + 1).padStart(2, '0')}`,
+  }))
+  return { name, hand: [], deck: collection }
 }
 
 function createInitialState(names: [string, string]): SelectionState {
@@ -70,10 +133,24 @@ function createInitialState(names: [string, string]): SelectionState {
   return {
     players: [makePlayer(names[0], 0, matchId), makePlayer(names[1], 1, matchId)],
     currentPlayer: 0,
-    phase: 'selection',
+    phase: 'deck-selection',
     timer: 30,
     selectedCardId: null,
+    selectedDeckIds: [],
   }
+}
+
+function confirmDeck(state: SelectionState): SelectionState {
+  if (state.selectedDeckIds.length !== 10) return state
+  const players = [...state.players] as [Player, Player]
+  const player: Player = { ...players[state.currentPlayer], deck: [...players[state.currentPlayer].deck], hand: [] }
+  player.deck = shuffle(player.deck.filter((card) => state.selectedDeckIds.includes(card.id)))
+  player.hand = player.deck.splice(-3)
+  players[state.currentPlayer] = player
+  if (state.currentPlayer === 0) {
+    return { ...state, players, currentPlayer: 1, phase: 'deck-handoff', selectedDeckIds: [], selectedCardId: null }
+  }
+    return { ...state, players, currentPlayer: 0, phase: 'handoff', timer: 30, selectedDeckIds: [], selectedCardId: null }
 }
 
 function confirmSelection(state: SelectionState): SelectionState {
@@ -92,17 +169,26 @@ function confirmSelection(state: SelectionState): SelectionState {
 
   players[state.currentPlayer] = player
   if (state.currentPlayer === 0) {
-    return { ...state, players, currentPlayer: 1, phase: 'handoff', timer: 30, selectedCardId: null }
+    return { ...state, players, currentPlayer: 1, phase: 'mulligan-handoff', timer: 30, selectedCardId: null }
   }
   return { ...state, players, phase: 'complete', selectedCardId: null }
 }
 
 function reducer(state: SelectionState, action: Action): SelectionState {
+  if (action.type === 'SELECT_DECK_CARD' && state.phase === 'deck-selection') {
+    const selected = state.selectedDeckIds.includes(action.cardId)
+      ? state.selectedDeckIds.filter((id) => id !== action.cardId)
+      : state.selectedDeckIds.length < 10 ? [...state.selectedDeckIds, action.cardId] : state.selectedDeckIds
+    return { ...state, selectedDeckIds: selected }
+  }
+  if (action.type === 'CONFIRM_DECK' && state.phase === 'deck-selection') return confirmDeck(state)
+  if (action.type === 'PASS_DECK_DEVICE' && state.phase === 'deck-handoff') return { ...state, phase: 'deck-selection' }
   if (action.type === 'SELECT_CARD' && state.phase === 'selection') {
     return { ...state, selectedCardId: state.selectedCardId === action.cardId ? null : action.cardId }
   }
   if (action.type === 'CONFIRM' && state.phase === 'selection') return confirmSelection(state)
-  if (action.type === 'PASS_DEVICE' && state.phase === 'handoff') return { ...state, phase: 'selection', timer: 30 }
+  if (action.type === 'PASS_DEVICE' && state.phase === 'handoff') return { ...state, phase: 'selection', currentPlayer: 0, timer: 30 }
+  if (action.type === 'PASS_MULLIGAN_DEVICE' && state.phase === 'mulligan-handoff') return { ...state, phase: 'selection', timer: 30 }
   if (action.type === 'TICK' && state.phase === 'selection') {
     if (state.timer > 1) return { ...state, timer: state.timer - 1 }
     return confirmSelection({ ...state, timer: 0 })
@@ -110,7 +196,7 @@ function reducer(state: SelectionState, action: Action): SelectionState {
   return state
 }
 
-function CardView({ card, selected, onSelect }: { card: Card; selected: boolean; onSelect: () => void }) {
+function CardView({ card, selected, onSelect, deckMode = false }: { card: Card; selected: boolean; onSelect: () => void; deckMode?: boolean }) {
   return (
     <button
       type="button"
@@ -124,7 +210,7 @@ function CardView({ card, selected, onSelect }: { card: Card; selected: boolean;
       <strong className="opening-name">{card.name}</strong>
       <span className="opening-ability">{card.ability}</span>
       <span className="opening-stats"><b>{card.attack}<small>ATQ</small></b><b>{card.health}<small>VIDA</small></b></span>
-      <span className="opening-select-label">{selected ? 'Seleccionada para cambiar' : 'Toca para cambiar'}</span>
+      <span className="opening-select-label">{deckMode ? (selected ? 'En tu mazo' : 'Añadir al mazo') : (selected ? 'Seleccionada para cambiar' : 'Toca para cambiar')}</span>
     </button>
   )
 }
@@ -160,6 +246,38 @@ export function InitialSelectionPage({ playerNames }: { playerNames: [string, st
       </section>
       <p className="life-rule">El héroe que llegue a 0 puntos de vida pierde la partida.</p>
 
+      {state.phase === 'deck-selection' && (
+        <section className="opening-content deck-builder">
+          <p className="opening-eyebrow">Construcción del mazo · Jugador {state.currentPlayer + 1} de 2</p>
+          <h1>{current.name}, elige tus cartas</h1>
+          <p className="opening-instructions">Selecciona <strong>exactamente 10 cartas distintas</strong> para formar tu mazo.</p>
+          <div className="deck-count" aria-live="polite">{state.selectedDeckIds.length}<span>/10 cartas elegidas</span></div>
+          <div className="deck-selection-grid">
+            {current.deck.map((card) => (
+              <CardView
+                key={card.id}
+                card={card}
+                deckMode
+                selected={state.selectedDeckIds.includes(card.id)}
+                onSelect={() => dispatch({ type: 'SELECT_DECK_CARD', cardId: card.id })}
+              />
+            ))}
+          </div>
+          <button className="opening-confirm" type="button" disabled={state.selectedDeckIds.length !== 10} onClick={() => dispatch({ type: 'CONFIRM_DECK' })}>
+            Confirmar mazo ({state.selectedDeckIds.length}/10)
+          </button>
+        </section>
+      )}
+
+      {state.phase === 'deck-handoff' && (
+        <section className="opening-content handoff-panel">
+          <p className="opening-eyebrow">Mazo de {state.players[0].name} confirmado</p>
+          <h1>Turno de {state.players[1].name}</h1>
+          <p className="opening-instructions">Pasa el dispositivo al segundo jugador antes de mostrar la colección.</p>
+          <button className="opening-confirm" type="button" onClick={() => dispatch({ type: 'PASS_DECK_DEVICE' })}>Elegir mazo de {state.players[1].name}</button>
+        </section>
+      )}
+
       {state.phase === 'selection' && (
         <section className="opening-content">
           <p className="opening-eyebrow">Preparación de la partida · {state.currentPlayer + 1} de 2</p>
@@ -183,10 +301,19 @@ export function InitialSelectionPage({ playerNames }: { playerNames: [string, st
 
       {state.phase === 'handoff' && (
         <section className="opening-content handoff-panel">
-          <p className="opening-eyebrow">Mano de Jugador A confirmada</p>
+          <p className="opening-eyebrow">Mazos confirmados</p>
+          <h1>Turno de {state.players[0].name}</h1>
+          <p className="opening-instructions">Pasa el dispositivo al primer jugador para revisar su mano inicial.</p>
+          <button className="opening-confirm" type="button" onClick={() => dispatch({ type: 'PASS_DEVICE' })}>Mostrar mano de {state.players[0].name}</button>
+        </section>
+      )}
+
+      {state.phase === 'mulligan-handoff' && (
+        <section className="opening-content handoff-panel">
+          <p className="opening-eyebrow">Mano de {state.players[0].name} confirmada</p>
           <h1>Turno de {state.players[1].name}</h1>
-          <p className="opening-instructions">Pasa el dispositivo al segundo jugador antes de mostrar sus cartas.</p>
-          <button className="opening-confirm" type="button" onClick={() => dispatch({ type: 'PASS_DEVICE' })}>Mostrar mano de {state.players[1].name}</button>
+          <p className="opening-instructions">Pasa el dispositivo al segundo jugador antes de mostrar su mano.</p>
+          <button className="opening-confirm" type="button" onClick={() => dispatch({ type: 'PASS_MULLIGAN_DEVICE' })}>Mostrar mano de {state.players[1].name}</button>
         </section>
       )}
 
@@ -201,8 +328,8 @@ export function InitialSelectionPage({ playerNames }: { playerNames: [string, st
           <p className="life-rule">La partida se pierde al llegar a 0 de vida.</p>
           <div className="starting-mana">
             <span className="starting-mana-gem" aria-hidden="true">1</span>
-            <div><strong>Maná inicial: 1/1</strong><small>+1 de maná por turno hasta un máximo de 10/10.</small></div>
-            <span className="starting-mana-cap">10/10</span>
+            <div><strong>Maná inicial: 1/1</strong><small>+1 de maná por turno hasta un máximo de 11/11.</small></div>
+            <span className="starting-mana-cap">11/11</span>
           </div>
           <p className="summon-rule"><strong>Invocación:</strong> una carta no puede atacar durante el turno en que entra en juego; podrá atacar desde los turnos siguientes.</p>
           <button
