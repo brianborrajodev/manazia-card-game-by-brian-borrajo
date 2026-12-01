@@ -66,37 +66,47 @@ function LobbyPage() {
       <div className="lobby-divider"><span /></div>
       <section className="lobby-content" aria-labelledby="lobby-title">
         <h1 id="lobby-title">Elige tu duelo</h1>
-        <p className="lobby-subtitle">Tres formas de jugar. Una misma leyenda.</p>
+        <p className="lobby-subtitle">Elige cómo quieres librar tu próximo duelo.</p>
         <div className="mode-grid">
-          <article className="mode-card mode-local">
+          <article className="mode-card mode-ai">
             <div className="mode-art"><span className="mode-number">01</span></div>
             <div className="mode-copy">
-              <p className="mode-kicker">Comparte el desafío</p>
-              <h2>1v1 Local</h2>
-              <p>Frente a frente, en el mismo lugar.<br />Un duelo entre dos jugadores.</p>
-              <Link className="action-button action-primary" to="/local/setup">Jugar en local</Link>
+              <p className="mode-kicker">Pon a prueba tu estrategia</p>
+              <h2>Jugador vs IA</h2>
+              <p>Enfréntate a la inteligencia artificial<br />y elige su nivel de dificultad.</p>
+              <Link className="action-button action-primary" to="/ai/difficulty">Elegir dificultad</Link>
             </div>
           </article>
-          <article className="mode-card mode-online">
+          <article className="mode-card mode-local">
             <div className="mode-art"><span className="mode-number">02</span></div>
             <div className="mode-copy">
-              <p className="mode-kicker">Más allá de tu reino</p>
-              <h2>1v1 Online</h2>
-              <p>Conecta con otro jugador y pon<br />a prueba tu mazo en línea.</p>
-              <button className="action-button action-disabled" type="button" disabled>Próximamente</button>
-            </div>
-          </article>
-          <article className="mode-card mode-ranked">
-            <div className="mode-art"><span className="mode-number">03</span></div>
-            <div className="mode-copy">
-              <p className="mode-kicker">Forja tu leyenda</p>
-              <h2>Rankeds</h2>
-              <p>Compite, asciende de rango y<br />conquista tu lugar entre los mejores.</p>
-              <button className="action-button action-disabled" type="button" disabled>Próximamente</button>
+              <p className="mode-kicker">Comparte el desafío</p>
+              <h2>Jugador vs Jugador</h2>
+              <p>Dos jugadores, un mismo dispositivo.<br />Construyan sus mazos y jueguen por turnos.</p>
+              <Link className="action-button action-primary" to="/local/setup">Jugar 1 vs 1</Link>
             </div>
           </article>
         </div>
         <footer className="lobby-footer">Domina los elementos. Escribe tu destino.</footer>
+      </section>
+    </main>
+  )
+}
+
+function AIDifficultyPage() {
+  return (
+    <main className="setup-screen" style={{ backgroundImage: `url(${loginArtwork})` }}>
+      <div className="setup-shade" />
+      <section className="setup-card difficulty-card">
+        <Link className="lobby-back setup-back" to="/lobby">← <span>Volver a modos</span></Link>
+        <p className="eyebrow">Jugador vs IA</p>
+        <h1>Elige la dificultad</h1>
+        <p className="intro">Cada nivel cambia la estrategia de tu rival.</p>
+        <div className="difficulty-options">
+          {(['Fácil', 'Medio', 'Difícil'] as const).map((difficulty) => (
+            <Link key={difficulty} className="action-button action-primary" to="/ai/setup" state={{ difficulty }}>{difficulty}</Link>
+          ))}
+        </div>
       </section>
     </main>
   )
@@ -140,6 +150,34 @@ function LocalSetupPage() {
   )
 }
 
+function AISetupPage() {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const difficulty = (location.state as { difficulty?: AIDifficulty } | null)?.difficulty
+  const [playerName, setPlayerName] = useState('Jugador')
+  if (!difficulty) return <Navigate to="/ai/difficulty" replace />
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    navigate('/local/selection', { state: { playerNames: [playerName.trim() || 'Jugador', `IA · ${difficulty}`], aiDifficulty: difficulty } })
+  }
+  return (
+    <main className="setup-screen" style={{ backgroundImage: `url(${loginArtwork})` }}>
+      <div className="setup-shade" />
+      <section className="setup-card">
+        <Link className="lobby-back setup-back" to="/ai/difficulty">← <span>Cambiar dificultad</span></Link>
+        <p className="eyebrow">Jugador vs IA · {difficulty}</p>
+        <h1>Prepara tu duelo</h1>
+        <p className="intro">Elige tu nombre y construye tu mazo. La IA preparará el suyo automáticamente.</p>
+        <form className="player-form" onSubmit={handleSubmit}>
+          <label htmlFor="ai-player">Tu nombre</label>
+          <input id="ai-player" value={playerName} onChange={(event) => setPlayerName(event.target.value)} maxLength={24} required />
+          <button className="action-button action-primary" type="submit">Elegir mazo</button>
+        </form>
+      </section>
+    </main>
+  )
+}
+
 function App() {
   return (
     <Routes>
@@ -147,6 +185,8 @@ function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/guest" element={<GuestPage />} />
       <Route path="/lobby" element={<LobbyPage />} />
+      <Route path="/ai/difficulty" element={<AIDifficultyPage />} />
+      <Route path="/ai/setup" element={<AISetupPage />} />
       <Route path="/local/setup" element={<LocalSetupPage />} />
       <Route path="/local/selection" element={<InitialSelectionRoute />} />
       <Route path="/local/game" element={<LocalDuelRoute />} />
@@ -157,16 +197,18 @@ function App() {
 
 function InitialSelectionRoute() {
   const location = useLocation()
-  const state = location.state as { playerNames?: [string, string] } | null
+  const state = location.state as { playerNames?: [string, string]; aiDifficulty?: AIDifficulty } | null
   if (!state?.playerNames?.[0] || !state.playerNames[1]) return <Navigate to="/local/setup" replace />
-  return <InitialSelectionPage playerNames={state.playerNames} />
+  return <InitialSelectionPage playerNames={state.playerNames} aiDifficulty={state.aiDifficulty} />
 }
 
 function LocalDuelRoute() {
   const location = useLocation()
-  const state = location.state as { players?: [InitialPlayer, InitialPlayer] } | null
+  const state = location.state as { players?: [InitialPlayer, InitialPlayer]; aiDifficulty?: AIDifficulty } | null
   if (!state?.players?.[0] || !state.players[1]) return <Navigate to="/local/setup" replace />
-  return <LocalDuelPage initialPlayers={state.players} />
+  return <LocalDuelPage initialPlayers={state.players} aiDifficulty={state.aiDifficulty} />
 }
+
+export type AIDifficulty = 'Fácil' | 'Medio' | 'Difícil'
 
 export default App

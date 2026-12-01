@@ -1,6 +1,7 @@
 import { useEffect, useReducer } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { getCardArtwork } from '../components/cardArtwork'
+import type { AIDifficulty } from './App'
 import '../styles/InitialSelectionPage.css'
 
 type CardKind = 'asta' | 'mimosa' | 'yuno' | 'noelle' | 'noelle-valkyrie' | 'yuno-boreas' | 'yami' | 'vangeance' | 'luck' | 'magna' | 'charmy' | 'finral' | 'gauche' | 'gordon' | 'grey' | 'henry' | 'nacht' | 'secre' | 'vanessa' | 'zora' | 'asta-adult' | 'asta-devil-union' | 'yuno-adult' | 'charlotte' | 'dante-base' | 'dante-100' | 'dorothy' | 'fana' | 'mars' | 'fuegoleon' | 'jack' | 'julius' | 'kaiser' | 'klaus' | 'langris' | 'licht' | 'lilith-naamah' | 'megicula' | 'nozel' | 'patry' | 'rhya' | 'rill' | 'vanica-base' | 'vanica-100' | 'vetto' | 'zagred' | 'zenon-base' | 'zenon-100' | 'rill-decoy' | 'mereoleona' | 'sekke' | 'ursula'
@@ -44,6 +45,7 @@ type SelectionState = {
   timer: number
   selectedCardId: string | null
   selectedDeckIds: string[]
+  aiDifficulty?: AIDifficulty
 }
 type Action =
   | { type: 'SELECT_DECK_CARD'; cardId: string }
@@ -128,7 +130,7 @@ function makePlayer(name: string, playerIndex: number, matchId: string): Player 
   return { name, hand: [], deck: collection }
 }
 
-function createInitialState(names: [string, string]): SelectionState {
+function createInitialState({ names, aiDifficulty }: { names: [string, string]; aiDifficulty?: AIDifficulty }): SelectionState {
   const matchId = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
   return {
     players: [makePlayer(names[0], 0, matchId), makePlayer(names[1], 1, matchId)],
@@ -137,6 +139,7 @@ function createInitialState(names: [string, string]): SelectionState {
     timer: 30,
     selectedCardId: null,
     selectedDeckIds: [],
+    aiDifficulty,
   }
 }
 
@@ -147,6 +150,14 @@ function confirmDeck(state: SelectionState): SelectionState {
   player.deck = shuffle(player.deck.filter((card) => state.selectedDeckIds.includes(card.id)))
   player.hand = player.deck.splice(-3)
   players[state.currentPlayer] = player
+  if (state.aiDifficulty && state.currentPlayer === 0) {
+    const aiMatchId = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
+    const ai = makePlayer(state.players[1].name, 1, `${aiMatchId}-AI`)
+    ai.deck = shuffle(ai.deck).slice(0, 10)
+    ai.hand = ai.deck.splice(-3)
+    players[1] = ai
+    return { ...state, players, currentPlayer: 0, phase: 'selection', timer: 30, selectedDeckIds: [], selectedCardId: null }
+  }
   if (state.currentPlayer === 0) {
     return { ...state, players, currentPlayer: 1, phase: 'deck-handoff', selectedDeckIds: [], selectedCardId: null }
   }
@@ -168,6 +179,7 @@ function confirmSelection(state: SelectionState): SelectionState {
   }
 
   players[state.currentPlayer] = player
+  if (state.aiDifficulty) return { ...state, players, phase: 'complete', selectedCardId: null }
   if (state.currentPlayer === 0) {
     return { ...state, players, currentPlayer: 1, phase: 'mulligan-handoff', timer: 30, selectedCardId: null }
   }
@@ -215,8 +227,8 @@ function CardView({ card, selected, onSelect, deckMode = false }: { card: Card; 
   )
 }
 
-export function InitialSelectionPage({ playerNames }: { playerNames: [string, string] }) {
-  const [state, dispatch] = useReducer(reducer, playerNames, createInitialState)
+export function InitialSelectionPage({ playerNames, aiDifficulty }: { playerNames: [string, string]; aiDifficulty?: AIDifficulty }) {
+  const [state, dispatch] = useReducer(reducer, { names: playerNames, aiDifficulty }, createInitialState)
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -232,7 +244,7 @@ export function InitialSelectionPage({ playerNames }: { playerNames: [string, st
       <header className="opening-header">
         <Link to="/lobby" className="opening-back">← Volver a modos</Link>
         <Link to="/" className="opening-brand">MANAZIA</Link>
-        <span className="opening-phase-label">DUELO LOCAL · 1V1</span>
+        <span className="opening-phase-label">{aiDifficulty ? `JUGADOR VS IA · ${aiDifficulty.toUpperCase()}` : 'JUGADOR VS JUGADOR · LOCAL'}</span>
       </header>
 
       <section className="hero-lives" aria-label="Vida de los héroes">
@@ -248,7 +260,7 @@ export function InitialSelectionPage({ playerNames }: { playerNames: [string, st
 
       {state.phase === 'deck-selection' && (
         <section className="opening-content deck-builder">
-          <p className="opening-eyebrow">Construcción del mazo · Jugador {state.currentPlayer + 1} de 2</p>
+          <p className="opening-eyebrow">Construcción del mazo · {aiDifficulty ? 'Jugador' : `Jugador ${state.currentPlayer + 1} de 2`}</p>
           <h1>{current.name}, elige tus cartas</h1>
           <p className="opening-instructions">Selecciona <strong>exactamente 10 cartas distintas</strong> para formar tu mazo.</p>
           <div className="deck-count" aria-live="polite">{state.selectedDeckIds.length}<span>/10 cartas elegidas</span></div>
@@ -280,7 +292,7 @@ export function InitialSelectionPage({ playerNames }: { playerNames: [string, st
 
       {state.phase === 'selection' && (
         <section className="opening-content">
-          <p className="opening-eyebrow">Preparación de la partida · {state.currentPlayer + 1} de 2</p>
+          <p className="opening-eyebrow">Preparación de la partida · {aiDifficulty ? `Dificultad ${aiDifficulty}` : `${state.currentPlayer + 1} de 2`}</p>
           <h1>{current.name}, elige tu mano</h1>
           <p className="opening-instructions">Recibes 3 cartas. Puedes seleccionar <strong>una</strong> para cambiarla por otra aleatoria.</p>
           <div className="opening-timer" aria-live="polite">00:{String(state.timer).padStart(2, '0')}</div>
@@ -335,7 +347,7 @@ export function InitialSelectionPage({ playerNames }: { playerNames: [string, st
           <button
             className="opening-confirm opening-return"
             type="button"
-            onClick={() => navigate('/local/game', { state: { players: state.players } })}
+            onClick={() => navigate('/local/game', { state: { players: state.players, aiDifficulty } })}
           >Empezar partida</button>
         </section>
       )}
