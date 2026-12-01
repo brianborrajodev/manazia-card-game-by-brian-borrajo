@@ -34,7 +34,7 @@ Costes de maná del prototipo:
 | Asta (Versión niño) | 1 | 1 | 3 | Inmune a efectos secundarios. |
 | Mimosa | 5 | 1 | 5 | Al entrar al campo, cura 3 puntos de vida a todos los aliados. |
 | Yuno (Versión niño) | 2 | 3 | 3 | Al entrar, puede hacer 1 punto de daño a una carta rival en juego. Asta es inmune a este efecto. |
-| Noelle | 4 | 4 | 3 | Al inicio de tu turno, añade 2 de armadura al aliado más cercano. |
+| Noelle | 4 | 4 | 3 | Al entrar, añade 2 de armadura al aliado más cercano. |
 | William Vangeance | 8 | 6 | 9 | Al entrar, da +3 ATQ a todos tus aliados, incluido él mismo. |
 | Yami Sukehiro | 8 | 8 | 8 | Sus ataques ignoran la armadura de las unidades rivales. |
 | Luck Voltia | 5 | 5 | 4 | Tiene un 30% de probabilidades de hacer fallar el ataque rival contra él. |

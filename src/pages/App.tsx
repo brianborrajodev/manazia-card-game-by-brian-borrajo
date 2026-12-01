@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import loginArtwork from '../docs/design/manazia-login-page.png'
-import lobbyArtwork from '../docs/design/manazia-after-login-page.png'
+import loginArtwork from '../../docs/design/manazia-login-page.png'
+import lobbyArtwork from '../../docs/design/manazia-after-login-page.png'
 import { InitialSelectionPage } from './InitialSelectionPage'
 import type { InitialPlayer } from './InitialSelectionPage'
 import { LocalDuelPage } from './LocalDuelPage'
-import './App.css'
+import '../styles/App.css'
 
 function WelcomePage() {
   return (
