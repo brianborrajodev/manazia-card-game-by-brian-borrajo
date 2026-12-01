@@ -252,7 +252,7 @@
   text-transform: uppercase;
 }
 .lobby-subtitle { margin: 12px 0 42px; color: #aaa7a1; font-size: 14px; }
-.mode-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.mode-grid { display: grid; max-width: 760px; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin: 0 auto; }
 .mode-card {
   overflow: hidden;
   background: linear-gradient(180deg, rgb(13 17 20 / 97%), rgb(8 12 15 / 99%));
@@ -269,6 +269,11 @@
   background-size: cover;
 }
 .mode-local .mode-art {
+  background-image: linear-gradient(180deg, rgb(20 13 9 / 12%), rgb(9 12 14 / 65%)), url('../docs/design/manazia-after-login-page.png');
+  background-position: center, -168px -286px;
+  background-size: cover, 1440px 900px;
+}
+.mode-ai .mode-art {
   background-image: linear-gradient(180deg, rgb(20 13 9 / 12%), rgb(9 12 14 / 65%)), url('../docs/design/manazia-after-login-page.png');
   background-position: center, -168px -286px;
   background-size: cover, 1440px 900px;
@@ -370,6 +375,7 @@
 .player-form .action-button { margin-top: 16px; }
 .setup-confirmation { margin: 20px 0 0; color: #d8cbb7; font-size: 13px; line-height: 1.6; }
 .setup-confirmation strong { color: #ffb45e; }
+.difficulty-options { display: grid; gap: 12px; margin-top: 28px; }
 
 @media (max-width: 600px) {
   .welcome-screen { background-position: center; }

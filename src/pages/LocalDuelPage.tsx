@@ -2,6 +2,7 @@ import { Fragment, useEffect, useReducer, useRef, useState } from 'react'
 import type { CSSProperties, DragEvent, PointerEvent } from 'react'
 import { Link } from 'react-router-dom'
 import type { InitialCard, InitialPlayer } from './InitialSelectionPage'
+import type { AIDifficulty } from './App'
 import { getCardArtwork } from '../components/cardArtwork'
 import '../styles/LocalDuelPage.css'
 
@@ -24,6 +25,7 @@ type DuelState = {
   pendingYunoUnitId: string | null
   winner: 0 | 1 | null
   message: string
+  aiDifficulty?: AIDifficulty
 }
 
 type Action =
@@ -35,6 +37,7 @@ type Action =
   | { type: 'CANCEL_SELECTION' }
   | { type: 'END_TURN' }
   | { type: 'RESOLVE_ATTACK' }
+  | { type: 'AI_TURN' }
 
 function canAttack(unit: Unit): boolean {
   const attacksUsed = unit.attacksUsed ?? (unit.attackedThisTurn ? 1 : 0)
@@ -153,19 +156,20 @@ function nextTurn(state: DuelState, players: [DuelPlayer, DuelPlayer]): DuelStat
   }
 }
 
-function createState(initialPlayers: [InitialPlayer, InitialPlayer]): DuelState {
+function createState({ initialPlayers, aiDifficulty }: { initialPlayers: [InitialPlayer, InitialPlayer]; aiDifficulty?: AIDifficulty }): DuelState {
   const makePlayer = (player: InitialPlayer): DuelPlayer => ({
     ...player, deck: [...player.deck], hand: [...player.hand], life: 30,
     board: [], mana: 0, maxMana: 0, fatigue: 0,
   })
   const players: [DuelPlayer, DuelPlayer] = [makePlayer(initialPlayers[0]), makePlayer(initialPlayers[1])]
-  const first = (Math.random() < .5 ? 0 : 1) as 0 | 1
+  const first = aiDifficulty ? 0 : (Math.random() < .5 ? 0 : 1) as 0 | 1
   const started = startTurn(players, first)
   return {
     players: started, phase: 'turn', currentPlayer: first, turn: 1, timer: 60,
     attacks: [], resolutionIndex: 0, selectedAttackerId: null, selectedFrom: null,
     pendingYuno: false, pendingYunoUnitId: null, winner: null,
     message: `Empieza ${started[first].name}, elegido al azar.`,
+    aiDifficulty,
   }
 }
 
@@ -274,6 +278,34 @@ function finishAttackPlanning(state: DuelState): DuelState {
 }
 
 function reducer(state: DuelState, action: Action): DuelState {
+  if (action.type === 'AI_TURN' && state.aiDifficulty && state.currentPlayer === 1 && state.phase === 'turn') {
+    let next = state
+    const difficulty = state.aiDifficulty
+    const playable = [...next.players[1].hand].filter((card) => card.mana <= next.players[1].mana).sort((left, right) => right.mana - left.mana)
+    const cardsToPlay = difficulty === 'Fácil' ? (playable.length ? [playable[Math.floor(Math.random() * playable.length)]] : [])
+      : difficulty === 'Medio' ? playable.slice(0, 1) : playable
+    for (const card of cardsToPlay) {
+      if (next.players[1].board.length >= 7) break
+      next = reducer(next, { type: 'PLAY_CARD', cardId: card.id })
+      if (next.pendingYuno) {
+        const target = [...next.players[0].board].filter((unit) => !hasEffectImmunity(unit)).sort((a, b) => a.currentHealth - b.currentHealth)[0]
+          ?? next.players[0].board[0]
+        if (target) next = reducer(next, { type: 'YUNO_TARGET', targetId: target.id, effect: 'damage' })
+      }
+    }
+    const attackers = [...next.players[1].board]
+    for (const attacker of attackers) {
+      if (!canAttack(attacker)) continue
+      const enemyUnits = next.players[0].board
+      const taunts = enemyUnits.filter((unit) => unit.taunt)
+      const target = taunts.length
+        ? [...taunts].sort((a, b) => a.currentHealth - b.currentHealth)[0]
+        : difficulty === 'Fácil' ? enemyUnits[Math.floor(Math.random() * Math.max(1, enemyUnits.length))] : [...enemyUnits].sort((a, b) => a.currentHealth - b.currentHealth)[0]
+      next = reducer(next, { type: 'SELECT_ATTACKER', unitId: attacker.id, from: { x: 0, y: 0 } })
+      next = reducer(next, { type: 'CHOOSE_TARGET', targetId: target?.id ?? null, to: { x: 0, y: 0 }, luckRoll: Math.random() })
+    }
+    return reducer(next, { type: 'END_TURN' })
+  }
   if (action.type === 'TICK' && state.phase === 'turn') {
     if (state.timer > 1) return { ...state, timer: state.timer - 1 }
     return finishAttackPlanning({ ...state, timer: 0 })
@@ -643,8 +675,8 @@ function toViewportPoint(point: Point): Point {
   return { x: point.x - window.scrollX, y: point.y - window.scrollY }
 }
 
-export function LocalDuelPage({ initialPlayers }: { initialPlayers: [InitialPlayer, InitialPlayer] }) {
-  const [state, dispatch] = useReducer(reducer, initialPlayers, createState)
+export function LocalDuelPage({ initialPlayers, aiDifficulty }: { initialPlayers: [InitialPlayer, InitialPlayer]; aiDifficulty?: AIDifficulty }) {
+  const [state, dispatch] = useReducer(reducer, { initialPlayers, aiDifficulty }, createState)
   const [pointer, setPointer] = useState<Point>({ x: 0, y: 0 })
   const [aimTargetValid, setAimTargetValid] = useState(false)
   const [, refreshViewport] = useState(0)
@@ -677,6 +709,12 @@ export function LocalDuelPage({ initialPlayers }: { initialPlayers: [InitialPlay
     const interval = window.setInterval(() => dispatch({ type: 'TICK' }), 1000)
     return () => window.clearInterval(interval)
   }, [state.phase])
+
+  useEffect(() => {
+    if (!aiDifficulty || state.phase !== 'turn' || state.currentPlayer !== 1) return
+    const timer = window.setTimeout(() => dispatch({ type: 'AI_TURN' }), 900)
+    return () => window.clearTimeout(timer)
+  }, [aiDifficulty, state.phase, state.currentPlayer, state.turn])
 
   useEffect(() => {
     if (!currentOrder) return
@@ -1019,7 +1057,7 @@ export function LocalDuelPage({ initialPlayers }: { initialPlayers: [InitialPlay
       </section>
 
       <section className="duel-hand-section">
-        <div className="duel-hand-header"><h2>Mano de {active.name}</h2><span>Turno {state.turn} · {active.name} juega</span></div>
+        <div className="duel-hand-header"><h2>{aiDifficulty && state.currentPlayer === 1 ? 'Mano de la IA' : `Mano de ${active.name}`}</h2><span>Turno {state.turn} · {active.name} juega</span></div>
         {state.attacks.length > 0 && (
           <div className="duel-attack-queue" aria-live="polite">
             <strong>Se resolverán al terminar el turno:</strong>
@@ -1035,7 +1073,9 @@ export function LocalDuelPage({ initialPlayers }: { initialPlayers: [InitialPlay
           </div>
         )}
         <div className="duel-hand">
-          {active.hand.map((card) => (
+          {aiDifficulty && state.currentPlayer === 1
+            ? <span className="duel-empty-hand">La IA está pensando…</span>
+            : active.hand.map((card) => (
             <button
               key={card.id}
               type="button"
@@ -1061,10 +1101,10 @@ export function LocalDuelPage({ initialPlayers }: { initialPlayers: [InitialPlay
               <span className="hand-card-stats"><b>{card.attack} ATQ</b><b>{card.health} VIDA</b></span>
             </button>
           ))}
-          {!active.hand.length && <span className="duel-empty-hand">No quedan cartas en tu mano.</span>}
+          {!(aiDifficulty && state.currentPlayer === 1) && !active.hand.length && <span className="duel-empty-hand">No quedan cartas en tu mano.</span>}
         </div>
         <footer className="duel-controls">
-          <span>{state.pendingYuno ? 'Selecciona una unidad rival para resolver la habilidad de Yuno.' : selected ? `Apuntando con ${selected.name}: mueve la flecha y haz clic en el objetivo. Los ataques se ejecutan al terminar el turno.` : state.selectedAttackerId ? 'Fija un objetivo o vuelve a hacer clic en tu atacante para cancelar.' : 'Selecciona una unidad preparada y fija su objetivo. Vuelve a pulsar el atacante para editar un plan.'}</span>
+          <span>{aiDifficulty && state.currentPlayer === 1 ? `${active.name} · dificultad ${aiDifficulty}` : state.pendingYuno ? 'Selecciona una unidad rival para resolver la habilidad de Yuno.' : selected ? `Apuntando con ${selected.name}: mueve la flecha y haz clic en el objetivo. Los ataques se ejecutan al terminar el turno.` : state.selectedAttackerId ? 'Fija un objetivo o vuelve a hacer clic en tu atacante para cancelar.' : 'Selecciona una unidad preparada y fija su objetivo. Vuelve a pulsar el atacante para editar un plan.'}</span>
           {state.selectedAttackerId && <button type="button" className="duel-secondary-button" onClick={() => dispatch({ type: 'CANCEL_SELECTION' })}>Cancelar selección</button>}
           <button type="button" className="duel-end-turn" disabled={state.phase !== 'turn' || state.pendingYuno} onClick={() => dispatch({ type: 'END_TURN' })}>
             {state.attacks.length ? `Terminar turno · ${state.attacks.length} ataque(s)` : 'Terminar turno'}
