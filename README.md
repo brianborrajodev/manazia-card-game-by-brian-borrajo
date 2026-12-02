@@ -60,7 +60,7 @@ Costes de maná del prototipo:
 | Nacht Faust | 6 | 5 | 4 | La unidad que lo mate también muere. |
 | Vanica (Base) | 6 | 4 | 4 | Al atacar a un enemigo, absorbe 1 de vida. |
 | Charlotte Roselei | 7 | 3 | 6 | Enraíza a 2 enemigos aleatorios durante 2 turnos; no pueden atacar. |
-| Dante (Base) | 7 | 2 | 9 | Reduce en 1 el ataque y la vida de 2 enemigos aleatorios. |
+| Dante (Base) | 7 | 2 | 9 | Provocar: los enemigos deben atacarlo primero. |
 | Dorothy Unsworth | 7 | 1 | 5 | Destruye a un enemigo aleatorio al entrar. |
 | Fuegoleon Vermillion | 7 | 7 | 4 | Quema a un rival aleatorio durante 3 turnos; pierde 1 de vida al inicio de cada turno. |
 | Jack the Ripper | 7 | 8 | 4 | Puede atacar 2 veces durante su primer turno listo para atacar. |
@@ -69,16 +69,16 @@ Costes de maná del prototipo:
 | Nozel Silva | 7 | 5 | 7 | Al entrar, obtiene 3 de armadura. |
 | Patry | 7 | 7 | 5 | Tiene un 10% de probabilidades de esquivar los ataques recibidos. |
 | Rill Boismortier | 7 | 7 | 4 | Crea 2 señuelos con Provocar, 1 de vida y 0 de ataque al entrar. |
-| Zenon (Base) | 7 | 5 | 7 | Al entrar, obtiene 4 de armadura. |
+| Zenon (Base) | 7 | 5 | 7 | Al entrar, obtiene 2 de armadura. |
 | Vanica (100%) | 8 | 6 | 5 | Al atacar a un enemigo, absorbe 2 de vida. |
 | William Vangeance | 8 | 6 | 9 | Al entrar, da +3 ATQ a todos tus aliados, incluido él mismo. |
 | Yami Sukehiro | 8 | 8 | 8 | Sus ataques ignoran la armadura de las unidades rivales. |
 | Zagred | 8 | 5 | 6 | Es inmune durante su primer turno en el campo. |
 | Licht | 9 | 7 | 8 | Cuando un enemigo lo daña, recibe 2 de daño de Licht. |
 | Noelle (Valkiria) | 9 | 6 | 4 | Al entrar, otorga 3 de armadura a todos tus aliados. |
-| Zenon (100%) | 10 | 6 | 8 | Al entrar, obtiene 6 de armadura. |
+| Zenon (100%) | 10 | 6 | 8 | Al entrar, obtiene 4 de armadura. |
 | Yuno (Espíritu de Boreas) | 10 | 7 | 7 | Al entrar, hace 2 de daño a un enemigo aleatorio y tiene un 10% de probabilidades de esquivar ataques recibidos. |
-| Dante (100%) | 11 | 4 | 10 | Resta 2 de ataque y 2 de vida a 2 enemigos aleatorios. |
+| Dante (100%) | 11 | 4 | 10 | Resta 2 de ataque y 2 de vida a 2 enemigos aleatorios. Provocar: los enemigos deben atacarlo primero. |
 | Julius Novachrono | 11 | 5 | 10 | Congela a todos los enemigos durante 1 turno; no pueden atacar. |
 | Lilith y Naamah | 11 | 5 | 9 | Al entrar, invoca una segunda copia de sí mismos. |
 | Megicula | 11 | 4 | 10 | Al atacar a un enemigo, hace 1 de daño a sus aliados adyacentes. |

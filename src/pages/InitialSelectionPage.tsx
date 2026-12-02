@@ -1,4 +1,4 @@
-import { useEffect, useReducer } from 'react'
+import { useEffect, useReducer, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { getCardArtwork } from '../components/cardArtwork'
 import type { AIDifficulty } from './App'
@@ -46,9 +46,17 @@ type SelectionState = {
   selectedCardId: string | null
   selectedDeckIds: string[]
   aiDifficulty?: AIDifficulty
+  guestDeckOnly?: boolean
+  guestReturnTo?: string
+  guestBackTo?: string
+  guestSlotIndex?: number
+  guestDifficulty?: AIDifficulty
+  pvpDeckBuilderOnly?: boolean
+  quickStartAI?: boolean
 }
 type Action =
   | { type: 'SELECT_DECK_CARD'; cardId: string }
+  | { type: 'RANDOMIZE_DECK' }
   | { type: 'CONFIRM_DECK' }
   | { type: 'PASS_DECK_DEVICE' }
   | { type: 'SELECT_CARD'; cardId: string }
@@ -57,9 +65,11 @@ type Action =
   | { type: 'PASS_MULLIGAN_DEVICE' }
   | { type: 'TICK' }
 
+export const GUEST_DECKS_STORAGE_KEY = 'manazia-guest-decks'
+
 const CARD_TEMPLATES: Omit<Card, 'id' | 'displayId'>[] = [
   { kind: 'asta', name: 'Asta (Versión niño)', attack: 1, health: 3, mana: 1, ability: 'Inmune a efectos secundarios.' },
-  { kind: 'yuno', name: 'Yuno (Versión niño)', attack: 3, health: 3, mana: 2, ability: 'Al entrar, hace 1 de daño a una carta rival.' },
+  { kind: 'yuno', name: 'Yuno (Versión niño)', attack: 3, health: 2, mana: 2, ability: 'Al entrar, hace 1 de daño a una carta rival.' },
   { kind: 'sekke', name: 'Sekke Bronzazza', attack: 1, health: 2, mana: 2, armor: 1, ability: 'Tiene 1 de armadura.' },
   { kind: 'grey', name: 'Grey', attack: 1, health: 2, mana: 3, ability: 'Al entrar, silencia a un enemigo aleatorio y anula su pasiva.' },
   { kind: 'gordon', name: 'Gordon Agrippa', attack: 2, health: 4, mana: 4, ability: 'Al entrar, envenena a un enemigo aleatorio durante 2 turnos: pierde 1 de vida al inicio de cada turno.' },
@@ -86,7 +96,7 @@ const CARD_TEMPLATES: Omit<Card, 'id' | 'displayId'>[] = [
   { kind: 'nacht', name: 'Nacht Faust', attack: 5, health: 4, mana: 6, ability: 'La unidad que lo mate también muere.' },
   { kind: 'vanica-base', name: 'Vanica (Base)', attack: 4, health: 4, mana: 6, ability: 'Al atacar a un enemigo, absorbe 1 de vida.' },
   { kind: 'charlotte', name: 'Charlotte Roselei', attack: 3, health: 6, mana: 7, ability: 'Enraíza a 2 enemigos aleatorios durante 2 turnos; no podrán atacar.' },
-  { kind: 'dante-base', name: 'Dante (Base)', attack: 2, health: 9, mana: 7, ability: 'Reduce en 1 el ataque y la vida de 2 enemigos aleatorios.' },
+  { kind: 'dante-base', name: 'Dante (Base)', attack: 2, health: 9, mana: 7, taunt: true, ability: 'Provocar: los enemigos deben atacarlo primero.' },
   { kind: 'dorothy', name: 'Dorothy Unsworth', attack: 1, health: 5, mana: 7, ability: 'Destruye a un enemigo aleatorio al entrar.' },
   { kind: 'fuegoleon', name: 'Fuegoleon Vermillion', attack: 7, health: 4, mana: 7, ability: 'Quema a un enemigo aleatorio durante 3 turnos; pierde 1 de vida al inicio de cada turno.' },
   { kind: 'jack', name: 'Jack the Ripper', attack: 8, health: 4, mana: 7, ability: 'En su primer turno listo para atacar, puede atacar 2 veces.' },
@@ -95,16 +105,16 @@ const CARD_TEMPLATES: Omit<Card, 'id' | 'displayId'>[] = [
   { kind: 'nozel', name: 'Nozel Silva', attack: 5, health: 7, mana: 7, armor: 3, ability: 'Al entrar, obtiene 3 de armadura.' },
   { kind: 'patry', name: 'Patry', attack: 7, health: 5, mana: 7, ability: 'Tiene un 10% de probabilidades de esquivar los ataques recibidos.' },
   { kind: 'rill', name: 'Rill Boismortier', attack: 7, health: 4, mana: 7, ability: 'Al entrar, crea 2 señuelos con Provocar, 1 de vida y 0 de ataque.' },
-  { kind: 'zenon-base', name: 'Zenon (Base)', attack: 5, health: 7, mana: 7, armor: 4, ability: 'Al entrar, obtiene 4 de armadura.' },
+  { kind: 'zenon-base', name: 'Zenon (Base)', attack: 5, health: 7, mana: 7, armor: 2, ability: 'Al entrar, obtiene 2 de armadura.' },
   { kind: 'vanica-100', name: 'Vanica (100%)', attack: 6, health: 5, mana: 8, ability: 'Al atacar a un enemigo, absorbe 2 de vida.' },
   { kind: 'vangeance', name: 'William Vangeance', attack: 6, health: 9, mana: 8, ability: 'Al entrar, fortalece a todos tus aliados con +3 de ataque.' },
   { kind: 'yami', name: 'Yami Sukehiro', attack: 8, health: 8, mana: 8, ability: 'Sus ataques ignoran la armadura de las unidades rivales.' },
   { kind: 'zagred', name: 'Zagred', attack: 5, health: 6, mana: 8, ability: 'Es inmune durante su primer turno en el campo.' },
   { kind: 'licht', name: 'Licht', attack: 7, health: 8, mana: 9, ability: 'Cuando un enemigo lo daña, recibe 2 de daño de Licht.' },
   { kind: 'noelle-valkyrie', name: 'Noelle (Valkiria)', attack: 6, health: 4, mana: 9, ability: 'Al entrar, otorga 3 de armadura a todos tus aliados.' },
-  { kind: 'zenon-100', name: 'Zenon (100%)', attack: 6, health: 8, mana: 10, armor: 6, ability: 'Al entrar, obtiene 6 de armadura.' },
+  { kind: 'zenon-100', name: 'Zenon (100%)', attack: 6, health: 8, mana: 10, armor: 4, ability: 'Al entrar, obtiene 4 de armadura.' },
   { kind: 'yuno-boreas', name: 'Yuno (Espíritu de Boreas)', attack: 7, health: 7, mana: 10, ability: 'Al entrar, hace 2 de daño a un enemigo aleatorio. Tiene un 10% de probabilidades de esquivar ataques recibidos.' },
-  { kind: 'dante-100', name: 'Dante (100%)', attack: 4, health: 10, mana: 11, ability: 'Resta 2 de ataque y 2 de vida a 2 enemigos aleatorios.' },
+  { kind: 'dante-100', name: 'Dante (100%)', attack: 4, health: 10, mana: 11, taunt: true, ability: 'Resta 2 de ataque y 2 de vida a 2 enemigos aleatorios. Provocar: los enemigos deben atacarlo primero.' },
   { kind: 'julius', name: 'Julius Novachrono', attack: 5, health: 10, mana: 11, ability: 'Congela a todos los enemigos durante 1 turno; no podrán atacar.' },
   { kind: 'asta-devil-union', name: 'Asta (Unión Demoníaca)', attack: 6, health: 8, mana: 11, ability: 'Ignora efectos secundarios. Al entrar, golpea a 2 enemigos aleatorios.' },
   { kind: 'lilith-naamah', name: 'Lilith y Naamah', attack: 5, health: 9, mana: 11, ability: 'Al entrar, se duplica e invoca una segunda copia.' },
@@ -130,16 +140,63 @@ function makePlayer(name: string, playerIndex: number, matchId: string): Player 
   return { name, hand: [], deck: collection }
 }
 
-function createInitialState({ names, aiDifficulty }: { names: [string, string]; aiDifficulty?: AIDifficulty }): SelectionState {
+function createInitialState({ names, aiDifficulty, playerDeck, playerDecks, guestDeckOnly, pvpDeckBuilderOnly, quickStartAI, initialDeck, guestReturnTo, guestBackTo, guestSlotIndex, guestDifficulty }: {
+  names: [string, string]
+  aiDifficulty?: AIDifficulty
+  playerDeck?: InitialCard[]
+  playerDecks?: [InitialCard[], InitialCard[]]
+  guestDeckOnly?: boolean
+  pvpDeckBuilderOnly?: boolean
+  quickStartAI?: boolean
+  initialDeck?: InitialCard[]
+  guestReturnTo?: string
+  guestBackTo?: string
+  guestSlotIndex?: number
+  guestDifficulty?: AIDifficulty
+}): SelectionState {
   const matchId = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
+  const players: [Player, Player] = [makePlayer(names[0], 0, matchId), makePlayer(names[1], 1, matchId)]
+  if (playerDecks?.[0]?.length === 10 && playerDecks[1]?.length === 10) {
+    for (const index of [0, 1] as const) {
+      players[index].deck = shuffle([...playerDecks[index]])
+      players[index].hand = players[index].deck.splice(-3)
+    }
+    return { players, currentPlayer: 0, phase: 'handoff', timer: 30, selectedCardId: null, selectedDeckIds: [] }
+  }
+  if (initialDeck?.length) {
+    const selectedKinds = initialDeck.map((card) => card.kind)
+    return {
+      players, currentPlayer: 0, phase: 'deck-selection', timer: 30, selectedCardId: null,
+      selectedDeckIds: players[0].deck.filter((card) => selectedKinds.includes(card.kind)).map((card) => card.id).slice(0, 10),
+      guestDeckOnly, pvpDeckBuilderOnly, guestReturnTo, guestBackTo, guestSlotIndex, aiDifficulty: guestDifficulty,
+    }
+  }
+  if (playerDeck?.length === 10) {
+    players[0].deck = shuffle([...playerDeck])
+    players[0].hand = players[0].deck.splice(-3)
+    if (aiDifficulty) {
+      const aiId = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
+      players[1] = makePlayer(names[1], 1, `${aiId}-AI`)
+      players[1].deck = shuffle(players[1].deck).slice(0, 10)
+      players[1].hand = players[1].deck.splice(-3)
+       return { players, currentPlayer: 0, phase: 'selection', timer: 30, selectedCardId: null, selectedDeckIds: [], aiDifficulty, quickStartAI }
+    }
+    return { players, currentPlayer: 1, phase: 'deck-handoff', timer: 30, selectedCardId: null, selectedDeckIds: [] }
+  }
   return {
-    players: [makePlayer(names[0], 0, matchId), makePlayer(names[1], 1, matchId)],
+    players,
     currentPlayer: 0,
     phase: 'deck-selection',
     timer: 30,
     selectedCardId: null,
     selectedDeckIds: [],
-    aiDifficulty,
+    guestDeckOnly,
+    pvpDeckBuilderOnly,
+    quickStartAI,
+    guestReturnTo,
+    guestBackTo,
+    guestSlotIndex,
+    aiDifficulty: guestDifficulty ?? aiDifficulty,
   }
 }
 
@@ -148,8 +205,16 @@ function confirmDeck(state: SelectionState): SelectionState {
   const players = [...state.players] as [Player, Player]
   const player: Player = { ...players[state.currentPlayer], deck: [...players[state.currentPlayer].deck], hand: [] }
   player.deck = shuffle(player.deck.filter((card) => state.selectedDeckIds.includes(card.id)))
-  player.hand = player.deck.splice(-3)
+  if (!state.guestDeckOnly && !state.pvpDeckBuilderOnly) player.hand = player.deck.splice(-3)
   players[state.currentPlayer] = player
+  if (state.guestDeckOnly && state.currentPlayer === 0) {
+    return { ...state, players, phase: 'complete', selectedDeckIds: [], selectedCardId: null }
+  }
+  if (state.pvpDeckBuilderOnly) {
+    return state.currentPlayer === 0
+      ? { ...state, players, currentPlayer: 1, phase: 'deck-handoff', selectedDeckIds: [], selectedCardId: null }
+      : { ...state, players, phase: 'complete', selectedDeckIds: [], selectedCardId: null }
+  }
   if (state.aiDifficulty && state.currentPlayer === 0) {
     const aiMatchId = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
     const ai = makePlayer(state.players[1].name, 1, `${aiMatchId}-AI`)
@@ -193,6 +258,10 @@ function reducer(state: SelectionState, action: Action): SelectionState {
       : state.selectedDeckIds.length < 10 ? [...state.selectedDeckIds, action.cardId] : state.selectedDeckIds
     return { ...state, selectedDeckIds: selected }
   }
+  if (action.type === 'RANDOMIZE_DECK' && state.phase === 'deck-selection') {
+    const player = state.players[state.currentPlayer]
+    return { ...state, selectedDeckIds: shuffle(player.deck).slice(0, 10).map((card) => card.id) }
+  }
   if (action.type === 'CONFIRM_DECK' && state.phase === 'deck-selection') return confirmDeck(state)
   if (action.type === 'PASS_DECK_DEVICE' && state.phase === 'deck-handoff') return { ...state, phase: 'deck-selection' }
   if (action.type === 'SELECT_CARD' && state.phase === 'selection') {
@@ -227,8 +296,23 @@ function CardView({ card, selected, onSelect, deckMode = false }: { card: Card; 
   )
 }
 
-export function InitialSelectionPage({ playerNames, aiDifficulty }: { playerNames: [string, string]; aiDifficulty?: AIDifficulty }) {
-  const [state, dispatch] = useReducer(reducer, { names: playerNames, aiDifficulty }, createInitialState)
+export function InitialSelectionPage({ playerNames, aiDifficulty, playerDeck, playerDecks, guestDeckOnly, pvpDeckBuilderOnly, quickStartAI, initialDeck, guestReturnTo, guestBackTo, guestSlotIndex, guestDifficulty }: {
+  playerNames: [string, string]
+  aiDifficulty?: AIDifficulty
+  playerDeck?: InitialCard[]
+  playerDecks?: [InitialCard[], InitialCard[]]
+  guestDeckOnly?: boolean
+  pvpDeckBuilderOnly?: boolean
+  quickStartAI?: boolean
+  initialDeck?: InitialCard[]
+  guestReturnTo?: string
+  guestBackTo?: string
+  guestSlotIndex?: number
+  guestDifficulty?: AIDifficulty
+}) {
+  const [state, dispatch] = useReducer(reducer, { names: playerNames, aiDifficulty, playerDeck, playerDecks, guestDeckOnly, pvpDeckBuilderOnly, quickStartAI, initialDeck, guestReturnTo, guestBackTo, guestSlotIndex, guestDifficulty }, createInitialState)
+  const [collectionSort, setCollectionSort] = useState<'asc' | 'desc'>('asc')
+  const [collectionSearch, setCollectionSearch] = useState('')
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -237,54 +321,114 @@ export function InitialSelectionPage({ playerNames, aiDifficulty }: { playerName
     return () => window.clearInterval(interval)
   }, [state.phase])
 
-  const current = state.players[state.currentPlayer]
+  useEffect(() => {
+    if (!state.quickStartAI || state.phase !== 'complete' || !state.aiDifficulty) return
+    navigate('/local/game', { state: { players: state.players, aiDifficulty: state.aiDifficulty } })
+  }, [navigate, state.aiDifficulty, state.phase, state.players, state.quickStartAI])
 
+  const current = state.players[state.currentPlayer]
+  const sortedCollection = [...current.deck]
+    .filter((card) => card.name.toLocaleLowerCase('es').includes(collectionSearch.trim().toLocaleLowerCase('es')))
+    .sort((left, right) => collectionSort === 'asc'
+      ? left.mana - right.mana || left.name.localeCompare(right.name, 'es')
+      : right.mana - left.mana || left.name.localeCompare(right.name, 'es'))
+  const showOnlyCurrentPlayer = !state.aiDifficulty && ['selection', 'handoff', 'mulligan-handoff'].includes(state.phase)
+  function goBack() {
+    const historyIndex = (window.history.state as { idx?: number } | null)?.idx
+    if (typeof historyIndex === 'number' && historyIndex > 0) navigate(-1)
+    else navigate(guestDeckOnly ? state.guestBackTo ?? '/lobby' : pvpDeckBuilderOnly ? '/local/setup' : aiDifficulty ? '/ai/setup' : '/local/setup')
+  }
   return (
     <main className="opening-screen">
       <header className="opening-header">
-        <Link to="/lobby" className="opening-back">← Volver a modos</Link>
+        <button
+          type="button"
+          onClick={() => state.phase === 'selection' ? navigate('/lobby') : goBack()}
+          className={`opening-back opening-back-button${state.phase === 'selection' ? ' opening-exit-button' : ''}`}
+        >{state.phase === 'selection' ? <><span aria-hidden="true">×</span> Salir de la partida</> : <>← {guestDeckOnly ? 'Volver' : pvpDeckBuilderOnly ? 'Volver a nombres' : 'Volver a modos'}</>}</button>
         <Link to="/" className="opening-brand">MANAZIA</Link>
-        <span className="opening-phase-label">{aiDifficulty ? `JUGADOR VS IA · ${aiDifficulty.toUpperCase()}` : 'JUGADOR VS JUGADOR · LOCAL'}</span>
+        <span className="opening-phase-label">{pvpDeckBuilderOnly ? 'JUGADOR VS JUGADOR' : guestDeckOnly ? state.aiDifficulty ? 'JUGADOR VS IA' : 'MAZO INICIAL DE INVITADO' : aiDifficulty ? `JUGADOR VS IA · ${aiDifficulty.toUpperCase()}` : 'JUGADOR VS JUGADOR · LOCAL'}</span>
       </header>
 
-      <section className="hero-lives" aria-label="Vida de los héroes">
-        {state.players.map((player, index) => (
-          <div className={`hero-status${state.phase !== 'complete' && state.currentPlayer === index ? ' hero-active' : ''}`} key={`hero-${index}`}>
-            <span className={`hero-portrait hero-portrait-${index}`} aria-hidden="true">{player.name.slice(0, 1).toUpperCase()}</span>
-            <span className="hero-player-name">{player.name}</span>
-            <span className="hero-health">30 <small>VIDA</small></span>
-          </div>
-        ))}
-      </section>
-      <p className="life-rule">El héroe que llegue a 0 puntos de vida pierde la partida.</p>
+      {!guestDeckOnly && !pvpDeckBuilderOnly && <>
+        <section className={`hero-lives${showOnlyCurrentPlayer ? ' hero-lives-single' : ''}`} aria-label="Vida de los héroes">
+          {state.players.map((player, index) => (
+            showOnlyCurrentPlayer && state.currentPlayer !== index ? null : <div className={`hero-status${state.phase !== 'complete' && state.currentPlayer === index ? ' hero-active' : ''}`} key={`hero-${index}`}>
+              <span className={`hero-portrait hero-portrait-${index}`} aria-hidden="true">{player.name.slice(0, 1).toUpperCase()}</span>
+              <span className="hero-player-name">{player.name}</span>
+              <span className="hero-health">30 <small>VIDA</small></span>
+            </div>
+          ))}
+        </section>
+      </>}
 
       {state.phase === 'deck-selection' && (
-        <section className="opening-content deck-builder">
-          <p className="opening-eyebrow">Construcción del mazo · {aiDifficulty ? 'Jugador' : `Jugador ${state.currentPlayer + 1} de 2`}</p>
-          <h1>{current.name}, elige tus cartas</h1>
+        <section className={`opening-content deck-builder${guestDeckOnly || pvpDeckBuilderOnly ? ' guest-deck-creation-panel' : ''}`}>
+          <p className="opening-eyebrow">{guestDeckOnly || pvpDeckBuilderOnly ? 'Construcción del mazo' : `Construcción del mazo · ${aiDifficulty ? 'Jugador' : `Jugador ${state.currentPlayer + 1} de 2`}`}</p>
+          <h1>{pvpDeckBuilderOnly || guestDeckOnly
+            ? <>Mazo de <span className="deck-builder-player-name">{guestDeckOnly ? 'invitado' : current.name}</span></>
+            : `${current.name}, elige tus cartas`}</h1>
           <p className="opening-instructions">Selecciona <strong>exactamente 10 cartas distintas</strong> para formar tu mazo.</p>
           <div className="deck-count" aria-live="polite">{state.selectedDeckIds.length}<span>/10 cartas elegidas</span></div>
-          <div className="deck-selection-grid">
-            {current.deck.map((card) => (
-              <CardView
-                key={card.id}
-                card={card}
-                deckMode
-                selected={state.selectedDeckIds.includes(card.id)}
-                onSelect={() => dispatch({ type: 'SELECT_DECK_CARD', cardId: card.id })}
-              />
-            ))}
+          <div className="deck-builder-layout">
+            <div className="deck-collection">
+              <div className="deck-filters">
+                <label className="deck-search-control">
+                  <span aria-hidden="true">⌕</span>
+                  <input type="search" value={collectionSearch} onChange={(event) => setCollectionSearch(event.target.value)} placeholder="Buscar por personaje..." aria-label="Buscar cartas por nombre de personaje" />
+                </label>
+                <label className="deck-sort-control">
+                  <span>Ordenar</span>
+                  <select value={collectionSort} onChange={(event) => setCollectionSort(event.target.value as 'asc' | 'desc')} aria-label="Ordenar por coste de maná">
+                    <option value="asc">Coste: menor a mayor</option>
+                    <option value="desc">Coste: mayor a menor</option>
+                  </select>
+                </label>
+              </div>
+              <h2 className="deck-panel-title">Colección</h2>
+              <div className="deck-selection-grid">
+                {sortedCollection.map((card) => (
+                  <CardView
+                    key={card.id}
+                    card={card}
+                    deckMode
+                    selected={state.selectedDeckIds.includes(card.id)}
+                    onSelect={() => dispatch({ type: 'SELECT_DECK_CARD', cardId: card.id })}
+                  />
+                ))}
+                {!sortedCollection.length && <p className="deck-no-results">No hay cartas que coincidan con la búsqueda.</p>}
+              </div>
+            </div>
+            <aside className="deck-sidebar" aria-label="Cartas añadidas al mazo">
+              <h2 className="deck-panel-title">Tu mazo <span>{state.selectedDeckIds.length}/10</span></h2>
+              <div className="deck-slots">
+                {Array.from({ length: 10 }, (_, index) => {
+                  const card = current.deck.find((item) => item.id === state.selectedDeckIds[index])
+                  return card ? (
+                    <button className="deck-slot deck-slot-filled" key={`slot-${index}`} type="button" onClick={() => dispatch({ type: 'SELECT_DECK_CARD', cardId: card.id })} aria-label={`Quitar ${card.name} del mazo`}>
+                      <img src={getCardArtwork(card.kind)} alt="" />
+                      <span className="deck-slot-cost">{card.mana}</span>
+                      <strong>{card.name}</strong>
+                      <span className="deck-slot-remove" aria-hidden="true">×</span>
+                    </button>
+                  ) : <div className="deck-slot deck-slot-empty" key={`slot-${index}`} aria-label={`Hueco ${index + 1} vacío`}><span>{String(index + 1).padStart(2, '0')}</span><small>Espacio vacío</small></div>
+                })}
+              </div>
+              <button className="deck-random-button" type="button" onClick={() => dispatch({ type: 'RANDOMIZE_DECK' })}>✦ Crear mazo aleatorio</button>
+              <button className="deck-save-button" type="button" disabled title="Disponible para usuarios registrados con sesión iniciada">Guardar mazo</button>
+              <p className="deck-save-note">Solo disponible para usuarios registrados y con sesión iniciada.</p>
+              <button className="opening-confirm deck-confirm-button" type="button" disabled={state.selectedDeckIds.length !== 10} onClick={() => dispatch({ type: 'CONFIRM_DECK' })}>
+                Confirmar mazo ({state.selectedDeckIds.length}/10)
+              </button>
+            </aside>
           </div>
-          <button className="opening-confirm" type="button" disabled={state.selectedDeckIds.length !== 10} onClick={() => dispatch({ type: 'CONFIRM_DECK' })}>
-            Confirmar mazo ({state.selectedDeckIds.length}/10)
-          </button>
         </section>
       )}
 
       {state.phase === 'deck-handoff' && (
         <section className="opening-content handoff-panel">
           <p className="opening-eyebrow">Mazo de {state.players[0].name} confirmado</p>
-          <h1>Turno de {state.players[1].name}</h1>
+          <h1>Turno de <span className="deck-builder-player-name">{state.players[1].name}</span></h1>
           <p className="opening-instructions">Pasa el dispositivo al segundo jugador antes de mostrar la colección.</p>
           <button className="opening-confirm" type="button" onClick={() => dispatch({ type: 'PASS_DECK_DEVICE' })}>Elegir mazo de {state.players[1].name}</button>
         </section>
@@ -314,7 +458,7 @@ export function InitialSelectionPage({ playerNames, aiDifficulty }: { playerName
       {state.phase === 'handoff' && (
         <section className="opening-content handoff-panel">
           <p className="opening-eyebrow">Mazos confirmados</p>
-          <h1>Turno de {state.players[0].name}</h1>
+          <h1>Turno de <span className="deck-builder-player-name">{state.players[0].name}</span></h1>
           <p className="opening-instructions">Pasa el dispositivo al primer jugador para revisar su mano inicial.</p>
           <button className="opening-confirm" type="button" onClick={() => dispatch({ type: 'PASS_DEVICE' })}>Mostrar mano de {state.players[0].name}</button>
         </section>
@@ -323,7 +467,7 @@ export function InitialSelectionPage({ playerNames, aiDifficulty }: { playerName
       {state.phase === 'mulligan-handoff' && (
         <section className="opening-content handoff-panel">
           <p className="opening-eyebrow">Mano de {state.players[0].name} confirmada</p>
-          <h1>Turno de {state.players[1].name}</h1>
+          <h1>Turno de <span className="deck-builder-player-name">{state.players[1].name}</span></h1>
           <p className="opening-instructions">Pasa el dispositivo al segundo jugador antes de mostrar su mano.</p>
           <button className="opening-confirm" type="button" onClick={() => dispatch({ type: 'PASS_MULLIGAN_DEVICE' })}>Mostrar mano de {state.players[1].name}</button>
         </section>
@@ -331,24 +475,58 @@ export function InitialSelectionPage({ playerNames, aiDifficulty }: { playerName
 
       {state.phase === 'complete' && (
         <section className="opening-content selection-complete">
-          <p className="opening-eyebrow">Preparación completada</p>
-          <h1>Manos listas</h1>
-          <p className="opening-instructions">{state.players[0].name} y {state.players[1].name} empiezan con 3 cartas cada uno.</p>
-          <div className="opening-life-summary">
-            {state.players.map((player, index) => <p key={`life-${index}`}><strong>{player.name}</strong><span>30 <small>VIDA</small></span></p>)}
-          </div>
-          <p className="life-rule">La partida se pierde al llegar a 0 de vida.</p>
-          <div className="starting-mana">
-            <span className="starting-mana-gem" aria-hidden="true">1</span>
-            <div><strong>Maná inicial: 1/1</strong><small>+1 de maná por turno hasta un máximo de 11/11.</small></div>
-            <span className="starting-mana-cap">11/11</span>
-          </div>
-          <p className="summon-rule"><strong>Invocación:</strong> una carta no puede atacar durante el turno en que entra en juego; podrá atacar desde los turnos siguientes.</p>
-          <button
-            className="opening-confirm opening-return"
-            type="button"
-            onClick={() => navigate('/local/game', { state: { players: state.players, aiDifficulty } })}
-          >Empezar partida</button>
+          {guestDeckOnly ? <>
+            <p className="opening-eyebrow">Mazo inicial creado</p>
+            <h1>Tu mazo está listo</h1>
+            <p className="opening-instructions">Continúa, observa tu mano inicial y modifica una de las cartas.</p>
+            <button className="opening-confirm opening-return" type="button" onClick={() => {
+              const deck = state.players[0].deck
+              try {
+                const decks = JSON.parse(sessionStorage.getItem(GUEST_DECKS_STORAGE_KEY) ?? '[]') as Array<InitialCard[] | null>
+                decks[state.guestSlotIndex ?? 0] = deck
+                sessionStorage.setItem(GUEST_DECKS_STORAGE_KEY, JSON.stringify(decks))
+              } catch {
+                const decks: Array<InitialCard[] | null> = []
+                decks[state.guestSlotIndex ?? 0] = deck
+                sessionStorage.setItem(GUEST_DECKS_STORAGE_KEY, JSON.stringify(decks))
+              }
+              if (state.aiDifficulty && state.guestReturnTo === '/ai/setup') {
+                navigate('/local/selection', { state: {
+                  playerNames: ['Invitado', `IA · ${state.aiDifficulty}`],
+                  playerDeck: deck,
+                  aiDifficulty: state.aiDifficulty,
+                  quickStartAI: true,
+                } })
+                return
+              }
+              const destination = state.guestReturnTo ?? '/lobby'
+              const isModeSetup = destination === '/ai/difficulty' || destination === '/local/setup'
+              const nextState = destination === '/ai/setup'
+                ? { difficulty: state.aiDifficulty, playerDeck: deck }
+                : isModeSetup ? { playerDeck: deck } : undefined
+              navigate(destination, nextState ? { state: nextState } : undefined)
+            }}>Continuar</button>
+          </> : pvpDeckBuilderOnly ? <>
+            <p className="opening-eyebrow">Mazos listos</p>
+            <h1>Duelo preparado</h1>
+            <p className="opening-instructions">{state.players[0].name} y {state.players[1].name} ya tienen sus mazos de 10 cartas.</p>
+            <button className="opening-confirm opening-return" type="button" onClick={() => navigate('/local/selection', { state: { playerNames, playerDecks: [state.players[0].deck, state.players[1].deck] } })}>Continuar al duelo</button>
+          </> : <>
+            <p className="opening-eyebrow">Preparación completada</p>
+            <h1>Manos listas</h1>
+            <p className="opening-instructions">{state.players[0].name} y {state.players[1].name} empiezan con 3 cartas cada uno.</p>
+            <div className="opening-life-summary">
+              {state.players.map((player, index) => <p key={`life-${index}`}><strong>{player.name}</strong><span>30 <small>VIDA</small></span></p>)}
+            </div>
+            <p className="life-rule">La partida se pierde al llegar a 0 de vida.</p>
+            <div className="starting-mana">
+              <span className="starting-mana-gem" aria-hidden="true">1</span>
+              <div><strong>Maná inicial: 1/1</strong><small>+1 de maná por turno hasta un máximo de 11/11.</small></div>
+              <span className="starting-mana-cap">11/11</span>
+            </div>
+            <p className="summon-rule"><strong>Invocación:</strong> una carta no puede atacar durante el turno en que entra en juego; podrá atacar desde los turnos siguientes.</p>
+            <button className="opening-confirm opening-return" type="button" onClick={() => navigate('/local/game', { state: { players: state.players, aiDifficulty } })}>Empezar partida</button>
+          </>}
         </section>
       )}
     </main>

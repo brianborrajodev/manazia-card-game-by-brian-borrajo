@@ -420,7 +420,7 @@ function reducer(state: DuelState, action: Action): DuelState {
       return { ...state, players, selectedAttackerId: null, selectedFrom: null, message: fanas.length ? `Mars y Fana se potencian mutuamente.` : 'Mars entra en juego.' }
     }
     if (card.kind === 'nozel' || card.kind === 'zenon-base' || card.kind === 'zenon-100') {
-      const armor = card.kind === 'nozel' ? 3 : card.kind === 'zenon-base' ? 4 : 6
+      const armor = card.kind === 'nozel' ? 3 : card.kind === 'zenon-base' ? 2 : 4
       player.board = player.board.map((unit) => unit.id === card.id ? { ...unit, armor } : unit)
       return { ...state, players, selectedAttackerId: null, selectedFrom: null, message: `${card.name} entra con ${armor} de armadura.` }
     }
@@ -510,8 +510,8 @@ function reducer(state: DuelState, action: Action): DuelState {
       if (targets.length) players[enemyIndex].board = players[enemyIndex].board.map((unit) => targets.some((target) => target.id === unit.id) ? { ...unit, rootedTurns: 2 } : unit)
       return { ...state, players, selectedAttackerId: null, selectedFrom: null, message: targets.length ? `Charlotte enraíza a ${targets.map((unit) => unit.name).join(' y ')} durante 2 turnos.` : 'Charlotte entra, pero no hay enemigos vulnerables que enraizar.' }
     }
-    if (card.kind === 'dante-base' || card.kind === 'dante-100') {
-      const reduction = card.kind === 'dante-100' ? 2 : 1
+    if (card.kind === 'dante-100') {
+      const reduction = 2
       const targets = randomSample(enemies.filter((unit) => !hasEffectImmunity(unit)), 2)
       if (targets.length) players[enemyIndex].board = players[enemyIndex].board.flatMap((unit) => {
         if (!targets.some((target) => target.id === unit.id)) return [unit]
@@ -959,7 +959,7 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty }: { initialPlayers
           <h1>{state.winner === null ? 'Fin de la partida' : `${state.players[state.winner].name} vence`}</h1>
           <div className="duel-final-lives">{state.players.map((player, index) => <span key={index}>{player.name}<b>{player.life} vida</b></span>)}</div>
           <p>{state.message}</p>
-          <Link className="duel-button" to="/lobby">Volver a la lobby</Link>
+          <Link className="duel-button duel-finish-exit" to="/lobby">Salir de la partida</Link>
         </section>
       </main>
     )
@@ -995,7 +995,7 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty }: { initialPlayers
       </svg>
 
       <header className="duel-header">
-        <Link className="duel-exit" to="/lobby">← Salir</Link>
+        <Link className="duel-exit" to="/lobby"><span className="duel-exit-icon" aria-hidden="true">×</span>Salir de la partida</Link>
         <span className="duel-title">MANAZIA <small>· DUELO LOCAL</small></span>
         <span className="duel-timer">{String(Math.floor(state.timer / 60)).padStart(2, '0')}:{String(state.timer % 60).padStart(2, '0')}</span>
       </header>

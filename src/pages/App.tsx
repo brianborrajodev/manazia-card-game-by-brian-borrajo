@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import loginArtwork from '../../docs/design/manazia-login-page.png'
-import lobbyArtwork from '../../docs/design/manazia-after-login-page.png'
+import modeSelectorBackground from '../assets/images/backgrounds/mode-selector-bg.jpg'
 import { InitialSelectionPage } from './InitialSelectionPage'
-import type { InitialPlayer } from './InitialSelectionPage'
+import { GUEST_DECKS_STORAGE_KEY } from './InitialSelectionPage'
+import type { InitialCard, InitialPlayer } from './InitialSelectionPage'
 import { LocalDuelPage } from './LocalDuelPage'
 import '../styles/App.css'
 
@@ -44,22 +45,47 @@ function LoginPage() {
           <button className="action-button action-primary" type="submit">Entrar</button>
         </form>
         <p className="form-note">El acceso a cuentas estará disponible próximamente.</p>
-        <Link className="back-link" to="/">Volver al inicio</Link>
+        <BackButton className="back-link" fallback="/" label="Volver al inicio" />
       </section>
     </main>
   )
 }
 
 function GuestPage() {
-  return <Navigate to="/lobby" replace />
+  const navigate = useNavigate()
+  return (
+    <main className="setup-screen" style={{ backgroundImage: `url(${loginArtwork})` }}>
+      <div className="setup-shade" />
+      <section className="setup-card guest-entry-card">
+        <BackButton className="lobby-back setup-back" fallback="/" label="← Volver" />
+        <p className="eyebrow">Partida como invitado</p>
+        <h1>Tu mazo inicial</h1>
+        <p className="intro">Necesitarás un mazo de 10 cartas para jugar. Puedes crearlo ahora o hacerlo más tarde, al entrar en un modo.</p>
+        <div className="guest-entry-actions">
+          <button className="action-button action-primary" type="button" onClick={() => navigate('/guest/deck-builder', { state: { guestDeckOnly: true, guestSlotIndex: 0, guestReturnTo: '/lobby', guestBackTo: '/guest' } })}>Crear ahora</button>
+          <button className="action-button action-secondary" type="button" onClick={() => { sessionStorage.removeItem(GUEST_DECKS_STORAGE_KEY); navigate('/lobby') }}>Crear después</button>
+        </div>
+        <p className="guest-deck-notice">Como invitado, el mazo estará disponible solo durante esta sesión.</p>
+      </section>
+    </main>
+  )
+}
+
+function BackButton({ fallback, className, label }: { fallback: string; className: string; label: string }) {
+  const navigate = useNavigate()
+  return <button className={`back-navigation ${className}`} type="button" onClick={() => {
+    const historyIndex = (window.history.state as { idx?: number } | null)?.idx
+    if (typeof historyIndex === 'number' && historyIndex > 0) navigate(-1)
+    else navigate(fallback)
+  }}>{label}</button>
 }
 
 function LobbyPage() {
   return (
-    <main className="lobby-screen" style={{ backgroundImage: `url(${lobbyArtwork})` }}>
+    <main className="lobby-screen" style={{ backgroundImage: `url(${modeSelectorBackground})` }}>
       <div className="lobby-shade" />
       <header className="lobby-header">
-        <Link className="lobby-back" to="/">← <span>Volver</span></Link>
+        <BackButton className="lobby-back" fallback="/guest" label="← Volver" />
         <Link className="lobby-brand" to="/" aria-label="Manazia, inicio">MANAZIA</Link>
         <span className="header-spacer" />
       </header>
@@ -74,7 +100,7 @@ function LobbyPage() {
               <p className="mode-kicker">Pon a prueba tu estrategia</p>
               <h2>Jugador vs IA</h2>
               <p>Enfréntate a la inteligencia artificial<br />y elige su nivel de dificultad.</p>
-              <Link className="action-button action-primary" to="/ai/difficulty">Elegir dificultad</Link>
+              <Link className="action-button action-primary" to="/ai/difficulty">Jugar modo</Link>
             </div>
           </article>
           <article className="mode-card mode-local">
@@ -83,7 +109,7 @@ function LobbyPage() {
               <p className="mode-kicker">Comparte el desafío</p>
               <h2>Jugador vs Jugador</h2>
               <p>Dos jugadores, un mismo dispositivo.<br />Construyan sus mazos y jueguen por turnos.</p>
-              <Link className="action-button action-primary" to="/local/setup">Jugar 1 vs 1</Link>
+              <Link className="action-button action-primary" to="/local/setup">Jugar modo</Link>
             </div>
           </article>
         </div>
@@ -93,18 +119,87 @@ function LobbyPage() {
   )
 }
 
+function DeckCollectionPage() {
+  const { mode } = useParams()
+  const navigate = useNavigate()
+  const [guestDecks] = useState<Array<InitialCard[] | null>>(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(GUEST_DECKS_STORAGE_KEY) ?? '[]') as Array<InitialCard[] | null>
+      return Array.from({ length: 10 }, (_, index) => saved[index] ?? null)
+    } catch {
+      return Array.from({ length: 10 }, () => null)
+    }
+  })
+  const firstDeckSlot = guestDecks.findIndex((deck) => Boolean(deck))
+  const [selectedSlot, setSelectedSlot] = useState<number | null>(firstDeckSlot >= 0 ? firstDeckSlot : null)
+  const isAI = mode === 'ai'
+  if (mode !== 'ai' && mode !== 'pvp') return <Navigate to="/lobby" replace />
+
+  function startCreatingDeck() {
+    navigate('/guest/deck-builder', { state: { guestDeckOnly: true, guestSlotIndex: selectedSlot, guestReturnTo: isAI ? '/ai/difficulty' : '/local/setup', guestBackTo: `/decks/${mode}` } })
+  }
+
+  function useSelectedDeck() {
+    const deck = selectedSlot === null ? null : guestDecks[selectedSlot]
+    if (!deck) return
+    navigate('/guest/deck-builder', { state: { guestDeckOnly: true, initialDeck: deck, guestSlotIndex: selectedSlot, guestReturnTo: isAI ? '/ai/difficulty' : '/local/setup', guestBackTo: `/decks/${mode}` } })
+  }
+
+  return (
+    <main className="setup-screen deck-collection-screen" style={{ backgroundImage: `url(${loginArtwork})` }}>
+      <div className="setup-shade" />
+      <section className="account-decks-panel">
+        <BackButton className="lobby-back setup-back" fallback="/lobby" label="← Volver a modos" />
+        <p className="eyebrow">{isAI ? 'Jugador vs IA' : 'Jugador vs Jugador'}</p>
+        <h1>Mis mazos</h1>
+        <p className="deck-collection-intro">Elige uno de tus mazos o pulsa un espacio vacío para crear otro. Puedes tener hasta 10.</p>
+        <p className="guest-deck-notice">Mazos de invitado: disponibles solo durante esta sesión, sin guardado permanente.</p>
+        <div className="account-deck-slots">
+          {Array.from({ length: 10 }, (_, index) => (
+            <button key={index} className={`account-deck-slot${selectedSlot === index ? ' account-deck-slot-active' : ''}${guestDecks[index] ? ' account-deck-slot-has-deck' : ''}`} type="button" onClick={() => setSelectedSlot(index)}>
+              <span className="account-deck-number">{String(index + 1).padStart(2, '0')}</span>
+              {guestDecks[index] ? <>
+                <span className="account-deck-plus" aria-hidden="true">▤</span>
+                <strong>{index === 0 ? 'Mazo inicial' : `Mazo ${index + 1}`}</strong>
+                <small>{guestDecks[index]?.length} cartas · invitado</small>
+              </> : <>
+                <span className="account-deck-plus" aria-hidden="true">+</span>
+                <strong>Mazo vacío</strong>
+                <small>Crear mazo</small>
+              </>}
+            </button>
+          ))}
+        </div>
+        {selectedSlot !== null && (
+          <div className="create-deck-prompt" role="status">
+            {guestDecks[selectedSlot] ? <>
+              <span>Espacio {selectedSlot + 1} · {guestDecks[selectedSlot]?.map((card) => card.name).slice(0, 4).join(', ')}{(guestDecks[selectedSlot]?.length ?? 0) > 4 ? '…' : ''}</span>
+              <button className="action-button action-primary" type="button" onClick={useSelectedDeck}>Jugar modo</button>
+            </> : <>
+              <span>Espacio {selectedSlot + 1} vacío. Crea un mazo temporal para jugar.</span>
+              <button className="action-button action-primary" type="button" onClick={startCreatingDeck}>Crear nuevo mazo</button>
+            </>}
+          </div>
+        )}
+      </section>
+    </main>
+  )
+}
+
 function AIDifficultyPage() {
+  const location = useLocation()
+  const state = location.state as { playerDeck?: InitialCard[] } | null
   return (
     <main className="setup-screen" style={{ backgroundImage: `url(${loginArtwork})` }}>
       <div className="setup-shade" />
       <section className="setup-card difficulty-card">
-        <Link className="lobby-back setup-back" to="/lobby">← <span>Volver a modos</span></Link>
+        <BackButton className="lobby-back setup-back" fallback="/lobby" label="← Volver al menú" />
         <p className="eyebrow">Jugador vs IA</p>
         <h1>Elige la dificultad</h1>
         <p className="intro">Cada nivel cambia la estrategia de tu rival.</p>
         <div className="difficulty-options">
           {(['Fácil', 'Medio', 'Difícil'] as const).map((difficulty) => (
-            <Link key={difficulty} className="action-button action-primary" to="/ai/setup" state={{ difficulty }}>{difficulty}</Link>
+            <Link key={difficulty} className="action-button action-primary" to="/guest/mode/ai" state={{ difficulty, playerDeck: state?.playerDeck }}>{difficulty}</Link>
           ))}
         </div>
       </section>
@@ -126,14 +221,14 @@ function LocalSetupPage() {
       setError('Escribe un nombre para ambos jugadores.')
       return
     }
-    navigate('/local/selection', { state: { playerNames: [nameA, nameB] } })
+    navigate('/local/deck-builder', { state: { playerNames: [nameA, nameB] } })
   }
 
   return (
     <main className="setup-screen" style={{ backgroundImage: `url(${loginArtwork})` }}>
       <div className="setup-shade" />
       <section className="setup-card">
-        <Link className="lobby-back setup-back" to="/lobby">← <span>Volver a modos</span></Link>
+        <BackButton className="lobby-back setup-back" fallback="/lobby" label="← Volver a modos" />
         <p className="eyebrow">Duelo local · 1 contra 1</p>
         <h1>Prepara el duelo</h1>
         <p className="intro">Define los nombres de los dos participantes.</p>
@@ -153,18 +248,19 @@ function LocalSetupPage() {
 function AISetupPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const difficulty = (location.state as { difficulty?: AIDifficulty } | null)?.difficulty
+  const setupState = location.state as { difficulty?: AIDifficulty; playerDeck?: InitialCard[] } | null
+  const difficulty = setupState?.difficulty
   const [playerName, setPlayerName] = useState('Jugador')
   if (!difficulty) return <Navigate to="/ai/difficulty" replace />
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    navigate('/local/selection', { state: { playerNames: [playerName.trim() || 'Jugador', `IA · ${difficulty}`], aiDifficulty: difficulty } })
+    navigate('/local/selection', { state: { playerNames: [playerName.trim() || 'Jugador', `IA · ${difficulty}`], aiDifficulty: difficulty, playerDeck: setupState?.playerDeck } })
   }
   return (
     <main className="setup-screen" style={{ backgroundImage: `url(${loginArtwork})` }}>
       <div className="setup-shade" />
       <section className="setup-card">
-        <Link className="lobby-back setup-back" to="/ai/difficulty">← <span>Cambiar dificultad</span></Link>
+        <BackButton className="lobby-back setup-back" fallback="/ai/difficulty" label="← Volver al mazo" />
         <p className="eyebrow">Jugador vs IA · {difficulty}</p>
         <h1>Prepara tu duelo</h1>
         <p className="intro">Elige tu nombre y construye tu mazo. La IA preparará el suyo automáticamente.</p>
@@ -184,10 +280,14 @@ function App() {
       <Route path="/" element={<WelcomePage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/guest" element={<GuestPage />} />
+      <Route path="/guest/deck-builder" element={<GuestDeckBuilderRoute />} />
+      <Route path="/guest/mode/:mode" element={<ModeDeckBuilderRoute />} />
       <Route path="/lobby" element={<LobbyPage />} />
+      <Route path="/decks/:mode" element={<DeckCollectionPage />} />
       <Route path="/ai/difficulty" element={<AIDifficultyPage />} />
       <Route path="/ai/setup" element={<AISetupPage />} />
       <Route path="/local/setup" element={<LocalSetupPage />} />
+      <Route path="/local/deck-builder" element={<PvPDeckBuilderRoute />} />
       <Route path="/local/selection" element={<InitialSelectionRoute />} />
       <Route path="/local/game" element={<LocalDuelRoute />} />
       <Route path="*" element={<Navigate to="/" replace />} />
@@ -197,9 +297,55 @@ function App() {
 
 function InitialSelectionRoute() {
   const location = useLocation()
-  const state = location.state as { playerNames?: [string, string]; aiDifficulty?: AIDifficulty } | null
+  const state = location.state as { playerNames?: [string, string]; aiDifficulty?: AIDifficulty; playerDeck?: InitialCard[]; playerDecks?: [InitialCard[], InitialCard[]]; quickStartAI?: boolean } | null
   if (!state?.playerNames?.[0] || !state.playerNames[1]) return <Navigate to="/local/setup" replace />
-  return <InitialSelectionPage playerNames={state.playerNames} aiDifficulty={state.aiDifficulty} />
+  return <InitialSelectionPage playerNames={state.playerNames} aiDifficulty={state.aiDifficulty} playerDeck={state.playerDeck} playerDecks={state.playerDecks} quickStartAI={state.quickStartAI} />
+}
+
+function PvPDeckBuilderRoute() {
+  const location = useLocation()
+  const state = location.state as { playerNames?: [string, string] } | null
+  if (!state?.playerNames?.[0] || !state.playerNames[1]) return <Navigate to="/local/setup" replace />
+  return <InitialSelectionPage playerNames={state.playerNames} pvpDeckBuilderOnly />
+}
+
+function GuestDeckBuilderRoute() {
+  const location = useLocation()
+  const state = location.state as { initialDeck?: InitialCard[]; guestSlotIndex?: number; guestReturnTo?: string; guestBackTo?: string } | null
+  return <InitialSelectionPage
+    playerNames={['Mazo inicial', '']}
+    guestDeckOnly
+    initialDeck={state?.initialDeck}
+    guestSlotIndex={state?.guestSlotIndex}
+    guestReturnTo={state?.guestReturnTo}
+    guestBackTo={state?.guestBackTo}
+  />
+}
+
+function ModeDeckBuilderRoute() {
+  const { mode } = useParams()
+  const location = useLocation()
+  if (mode !== 'ai' && mode !== 'pvp') return <Navigate to="/lobby" replace />
+  const difficulty = (location.state as { difficulty?: AIDifficulty } | null)?.difficulty
+  if (mode === 'ai' && !difficulty) return <Navigate to="/ai/difficulty" replace />
+  const decks: Array<InitialCard[] | null> = (() => {
+    try {
+      return JSON.parse(sessionStorage.getItem(GUEST_DECKS_STORAGE_KEY) ?? '[]') as Array<InitialCard[] | null>
+    } catch {
+      return []
+    }
+  })()
+  const slotIndex = decks.findIndex((deck) => Boolean(deck?.length))
+  const initialDeck = slotIndex >= 0 ? decks[slotIndex] ?? undefined : undefined
+  return <InitialSelectionPage
+    playerNames={['Mazo de invitado', '']}
+    guestDeckOnly
+    initialDeck={initialDeck}
+    guestSlotIndex={slotIndex >= 0 ? slotIndex : 0}
+    guestReturnTo={mode === 'ai' ? '/ai/setup' : '/local/setup'}
+    guestBackTo={mode === 'ai' ? '/ai/difficulty' : '/lobby'}
+    guestDifficulty={difficulty}
+  />
 }
 
 function LocalDuelRoute() {
