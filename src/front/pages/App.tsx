@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
-import loginArtwork from '../../docs/design/manazia-login-page.png'
+import loginArtwork from '../../../docs/design/manazia-login-page.png'
 import modeSelectorBackground from '../assets/images/backgrounds/mode-selector-bg.jpg'
 import { InitialSelectionPage } from './InitialSelectionPage'
 import { GUEST_DECKS_STORAGE_KEY } from './InitialSelectionPage'
