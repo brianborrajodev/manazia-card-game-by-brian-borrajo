@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useReducer, useRef, useState } from 'react'
 import type { CSSProperties, DragEvent, PointerEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import type { InitialCard, InitialPlayer } from './InitialSelectionPage'
 import type { AIDifficulty } from './App'
 import { getCardArtwork } from '../components/cardArtwork'
@@ -676,6 +676,7 @@ function toViewportPoint(point: Point): Point {
 }
 
 export function LocalDuelPage({ initialPlayers, aiDifficulty }: { initialPlayers: [InitialPlayer, InitialPlayer]; aiDifficulty?: AIDifficulty }) {
+  const navigate = useNavigate()
   const [state, dispatch] = useReducer(reducer, { initialPlayers, aiDifficulty }, createState)
   const [pointer, setPointer] = useState<Point>({ x: 0, y: 0 })
   const [aimTargetValid, setAimTargetValid] = useState(false)
@@ -959,7 +960,7 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty }: { initialPlayers
           <h1>{state.winner === null ? 'Fin de la partida' : `${state.players[state.winner].name} vence`}</h1>
           <div className="duel-final-lives">{state.players.map((player, index) => <span key={index}>{player.name}<b>{player.life} vida</b></span>)}</div>
           <p>{state.message}</p>
-          <Link className="duel-button duel-finish-exit" to="/lobby">Salir de la partida</Link>
+          <button className="duel-button duel-finish-exit" type="button" onClick={() => navigate('/lobby', { replace: true })}>Salir de la partida</button>
         </section>
       </main>
     )
@@ -995,7 +996,7 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty }: { initialPlayers
       </svg>
 
       <header className="duel-header">
-        <Link className="duel-exit" to="/lobby"><span className="duel-exit-icon" aria-hidden="true">×</span>Salir de la partida</Link>
+        <button className="duel-exit" type="button" onClick={() => navigate('/lobby', { replace: true })}><span className="duel-exit-icon" aria-hidden="true">×</span>Salir de la partida</button>
         <span className="duel-title">MANAZIA <small>· DUELO LOCAL</small></span>
         <span className="duel-timer">{String(Math.floor(state.timer / 60)).padStart(2, '0')}:{String(state.timer % 60).padStart(2, '0')}</span>
       </header>

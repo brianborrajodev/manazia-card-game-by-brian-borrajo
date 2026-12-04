@@ -73,11 +73,7 @@ function GuestPage() {
 
 function BackButton({ fallback, className, label }: { fallback: string; className: string; label: string }) {
   const navigate = useNavigate()
-  return <button className={`back-navigation ${className}`} type="button" onClick={() => {
-    const historyIndex = (window.history.state as { idx?: number } | null)?.idx
-    if (typeof historyIndex === 'number' && historyIndex > 0) navigate(-1)
-    else navigate(fallback)
-  }}>{label}</button>
+  return <button className={`back-navigation ${className}`} type="button" onClick={() => navigate(fallback)}>{label}</button>
 }
 
 function LobbyPage() {

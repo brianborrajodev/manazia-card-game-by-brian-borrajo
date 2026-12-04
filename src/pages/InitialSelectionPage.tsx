@@ -334,16 +334,14 @@ export function InitialSelectionPage({ playerNames, aiDifficulty, playerDeck, pl
       : right.mana - left.mana || left.name.localeCompare(right.name, 'es'))
   const showOnlyCurrentPlayer = !state.aiDifficulty && ['selection', 'handoff', 'mulligan-handoff'].includes(state.phase)
   function goBack() {
-    const historyIndex = (window.history.state as { idx?: number } | null)?.idx
-    if (typeof historyIndex === 'number' && historyIndex > 0) navigate(-1)
-    else navigate(guestDeckOnly ? state.guestBackTo ?? '/lobby' : pvpDeckBuilderOnly ? '/local/setup' : aiDifficulty ? '/ai/setup' : '/local/setup')
+    navigate(guestDeckOnly ? state.guestBackTo ?? '/lobby' : pvpDeckBuilderOnly ? '/local/setup' : aiDifficulty ? '/ai/setup' : '/local/setup')
   }
   return (
     <main className="opening-screen">
       <header className="opening-header">
         <button
           type="button"
-          onClick={() => state.phase === 'selection' ? navigate('/lobby') : goBack()}
+          onClick={() => state.phase === 'selection' ? navigate('/lobby', { replace: true }) : goBack()}
           className={`opening-back opening-back-button${state.phase === 'selection' ? ' opening-exit-button' : ''}`}
         >{state.phase === 'selection' ? <><span aria-hidden="true">×</span> Salir de la partida</> : <>← {guestDeckOnly ? 'Volver' : pvpDeckBuilderOnly ? 'Volver a nombres' : 'Volver a modos'}</>}</button>
         <Link to="/" className="opening-brand">MANAZIA</Link>
