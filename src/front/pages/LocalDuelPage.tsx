@@ -7,10 +7,12 @@ import { getCardArtwork } from '../components/cardArtwork'
 import '../styles/LocalDuelPage.css'
 
 type Unit = InitialCard & { currentHealth: number; summoningSick: boolean; attackedThisTurn: boolean }
+type DeadUnit = Unit & { damageReceived: number; sourceName: string }
 type CardPreview = InitialCard & { currentHealth?: number }
 type DuelPlayer = InitialPlayer & { life: number; board: Unit[]; mana: number; maxMana: number; fatigue: number }
 type Point = { x: number; y: number }
-type AttackOrder = { id: string; attackerId: string; attacker: Unit; targetId: string | null; target: Unit | null; deaths: Unit[]; luckRoll: number; missed: boolean; from: Point; to: Point }
+type AttackOrder = { id: string; attackerId: string; attacker: Unit; targetId: string | null; target: Unit | null; deaths: DeadUnit[]; luckRoll: number; missed: boolean; from: Point; to: Point }
+type DeathRecord = { id: string; card: Unit; playerName: string; turn: number; damageReceived: number; sourceName: string }
 type DuelState = {
   players: [DuelPlayer, DuelPlayer]
   phase: 'turn' | 'resolving' | 'finished'
@@ -25,6 +27,7 @@ type DuelState = {
   pendingYunoUnitId: string | null
   winner: 0 | 1 | null
   message: string
+  deathHistory: DeathRecord[]
   aiDifficulty?: AIDifficulty
 }
 
@@ -169,6 +172,7 @@ function createState({ initialPlayers, aiDifficulty }: { initialPlayers: [Initia
     attacks: [], resolutionIndex: 0, selectedAttackerId: null, selectedFrom: null,
     pendingYuno: false, pendingYunoUnitId: null, winner: null,
     message: `Empieza ${started[first].name}, elegido al azar.`,
+    deathHistory: [],
     aiDifficulty,
   }
 }
@@ -181,7 +185,7 @@ function finishAttackPlanning(state: DuelState): DuelState {
     board: player.board.map((unit) => ({ ...unit })),
   })) as [DuelPlayer, DuelPlayer]
   let winner: 0 | 1 | null = null
-  const deathsByOrder = new Map<string, Unit[]>()
+  const deathsByOrder = new Map<string, DeadUnit[]>()
   const missedOrders = new Set<string>()
 
   // Commit all prepared combat damage immediately; animations below only visualize these results.
@@ -225,8 +229,8 @@ function finishAttackPlanning(state: DuelState): DuelState {
         attackerDamageResult.currentHealth = Math.min(attacker.health, attackerDamageResult.currentHealth + lifeSteal)
       }
       const targetHealth = targetDamage.currentHealth
-      const deaths: Unit[] = []
-      if (targetHealth <= 0) deaths.push(targetSnapshot)
+      const deaths: DeadUnit[] = []
+      if (targetHealth <= 0) deaths.push({ ...targetSnapshot, damageReceived: Math.max(0, target.currentHealth - targetHealth), sourceName: attacker.name })
       const visibleEnemyBoard = enemy.board.filter((unit) => (unit.banishedTurns ?? 0) <= 0)
       const targetPosition = visibleEnemyBoard.findIndex((unit) => unit.id === targetId)
       const splashTargets = attacker.kind === 'megicula' && !attacker.silenced && targetWasDamaged
@@ -237,15 +241,15 @@ function finishAttackPlanning(state: DuelState): DuelState {
         if (hasEffectImmunity(splashTarget)) continue
         const result = receiveDamage(splashTarget, attacker, 1)
         splashDamage.set(splashTarget.id, result)
-        if (result.currentHealth <= 0) deaths.push({ ...splashTarget })
+        if (result.currentHealth <= 0) deaths.push({ ...splashTarget, damageReceived: Math.max(0, splashTarget.currentHealth - result.currentHealth), sourceName: attacker.name })
         if (splashTarget.kind === 'licht' && !splashTarget.silenced && result.currentHealth < splashTarget.currentHealth) {
           attackerDamageResult = receiveDamage({ ...attacker, ...attackerDamageResult }, splashTarget, 2)
         }
       }
       const attackerHealth = attackerDamageResult.currentHealth
-      if (attackerHealth <= 0) deaths.push(attackerSnapshot)
+      if (attackerHealth <= 0) deaths.push({ ...attackerSnapshot, damageReceived: Math.max(0, attackerSnapshot.currentHealth - attackerHealth), sourceName: target.name })
       const nachtRetaliation = target.kind === 'nacht' && !target.silenced && targetHealth <= 0 && attackerHealth > 0
-      if (nachtRetaliation) deaths.push({ ...attackerSnapshot, currentHealth: 0 })
+      if (nachtRetaliation) deaths.push({ ...attackerSnapshot, currentHealth: 0, damageReceived: attackerSnapshot.currentHealth, sourceName: target.name })
       if (deaths.length) deathsByOrder.set(order.id, deaths)
       enemy.board = enemy.board
         .map((unit) => unit.id === targetId
@@ -277,7 +281,7 @@ function finishAttackPlanning(state: DuelState): DuelState {
   }
 }
 
-function reducer(state: DuelState, action: Action): DuelState {
+function reduceDuel(state: DuelState, action: Action): DuelState {
   if (action.type === 'AI_TURN' && state.aiDifficulty && state.currentPlayer === 1 && state.phase === 'turn') {
     let next = state
     const difficulty = state.aiDifficulty
@@ -646,9 +650,12 @@ function reducer(state: DuelState, action: Action): DuelState {
   if (action.type === 'END_TURN' && state.phase === 'turn') return finishAttackPlanning(state)
 
   if (action.type === 'RESOLVE_ATTACK' && state.phase === 'resolving') {
+    const currentOrder = state.attacks[state.resolutionIndex]
+    if (!currentOrder) return state
+    const dyingIds = new Set(currentOrder.deaths.map((unit) => unit.id))
     const players: [DuelPlayer, DuelPlayer] = state.players.map((player) => ({
       ...player,
-      board: player.board.flatMap(recoverOrRemove),
+      board: player.board.flatMap((unit) => dyingIds.has(unit.id) ? recoverOrRemove(unit) : [unit]),
     })) as [DuelPlayer, DuelPlayer]
     const nextIndex = state.resolutionIndex + 1
     if (nextIndex < state.attacks.length) return { ...state, players, resolutionIndex: nextIndex }
@@ -659,6 +666,32 @@ function reducer(state: DuelState, action: Action): DuelState {
   }
 
   return state
+}
+
+function reducer(state: DuelState, action: Action): DuelState {
+  const next = reduceDuel(state, action)
+  if (next === state) return state
+
+  const livingUnits = new Set(next.players.flatMap((player) => player.board.map((unit) => unit.id)))
+  const deaths = state.players.flatMap((player) => player.board
+    .filter((unit) => !livingUnits.has(unit.id))
+    .map((unit) => {
+      const attackDeath = action.type === 'RESOLVE_ATTACK'
+        ? state.attacks[state.resolutionIndex]?.deaths.find((deadUnit) => deadUnit.id === unit.id)
+        : undefined
+      return {
+        id: unit.id,
+        card: unit,
+        playerName: player.name,
+        turn: state.turn,
+        damageReceived: attackDeath?.damageReceived ?? Math.max(0, unit.currentHealth),
+        sourceName: attackDeath?.sourceName ?? 'Efecto de juego',
+      }
+    }))
+
+  return deaths.length
+    ? { ...next, deathHistory: [...state.deathHistory, ...deaths] }
+    : next
 }
 
 function center(element: HTMLElement | null): Point | null {
@@ -684,13 +717,17 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty }: { initialPlayers
   const [arrowPositions, setArrowPositions] = useState<Record<string, { from: Point; to: Point }>>({})
   const [chainPositions, setChainPositions] = useState<Record<string, { from: Point; to: Point }>>({})
   const [flight, setFlight] = useState<{ from: Point; to: Point; card: Unit; key: number } | null>(null)
+  const [deathAnimationPosition, setDeathAnimationPosition] = useState<Point | null>(null)
   const [entryStrike, setEntryStrike] = useState<{ from: Point; to: Point; card: Unit; failed: boolean; key: number } | null>(null)
   const [failureFlash, setFailureFlash] = useState<{ point: Point; key: number } | null>(null)
   const [healBursts, setHealBursts] = useState<Array<{ unitId: string; amount: number; point: Point; key: number }>>([])
   const [previewCard, setPreviewCard] = useState<CardPreview | null>(null)
+  const [deathPreview, setDeathPreview] = useState<DeathRecord | null>(null)
+  const deathHistoryRef = useRef<HTMLDivElement>(null)
   const [draggingCardId, setDraggingCardId] = useState<string | null>(null)
   const [boardDropActive, setBoardDropActive] = useState(false)
   const [dropInsertionIndex, setDropInsertionIndex] = useState<number | null>(null)
+  const duelBoardRef = useRef<HTMLElement>(null)
   const units = useRef(new Map<string, HTMLButtonElement>())
   const heroes = useRef(new Map<number, HTMLButtonElement>())
   const entryStrikeIndex = useRef(0)
@@ -704,6 +741,22 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty }: { initialPlayers
   const draggedCard = active.hand.find((card) => card.id === draggingCardId)
   const currentOrder = state.phase === 'resolving' ? state.attacks[state.resolutionIndex] : null
   const aimingUnitId = state.selectedAttackerId ?? (state.pendingYuno ? state.pendingYunoUnitId : null)
+
+  useEffect(() => {
+    const history = deathHistoryRef.current
+    if (history) history.scrollTop = history.scrollHeight
+  }, [state.deathHistory.length])
+
+  useEffect(() => {
+    if (state.phase !== 'resolving' || !currentOrder?.deaths.length) return
+    const frame = window.requestAnimationFrame(() => {
+      const bounds = duelBoardRef.current?.getBoundingClientRect()
+      setDeathAnimationPosition(bounds
+        ? { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 }
+        : { x: window.innerWidth / 2, y: window.innerHeight / 2 })
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [currentOrder, state.phase])
 
   useEffect(() => {
     if (state.phase === 'finished') return
@@ -1001,8 +1054,30 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty }: { initialPlayers
         <span className="duel-timer">{String(Math.floor(state.timer / 60)).padStart(2, '0')}:{String(state.timer % 60).padStart(2, '0')}</span>
       </header>
 
+      <aside className="duel-death-history" aria-label="Historial de cartas derrotadas">
+        <header className="duel-death-history-header">
+          <h2>Historial</h2>
+          <span>{state.deathHistory.length} {state.deathHistory.length === 1 ? 'baja' : 'bajas'}</span>
+        </header>
+        <div className="duel-death-history-list" ref={deathHistoryRef} aria-live="polite">
+          {state.deathHistory.length === 0
+            ? <p className="duel-history-empty">Las cartas derrotadas aparecerán aquí.</p>
+            : state.deathHistory.map((record, index) => (
+              <button className="duel-history-entry" type="button" key={`${record.id}-${index}`} onClick={() => setDeathPreview(record)} aria-label={`Ver daño recibido por ${record.card.name}`}>
+                <img src={getCardArtwork(record.card.kind)} alt="" />
+                <div className="duel-history-entry-copy">
+                  <strong>{record.card.name}</strong>
+                  <span>{record.playerName} · Turno {record.turn}</span>
+                  <small>{record.damageReceived} daño · por {record.sourceName}</small>
+                </div>
+              </button>
+            ))}
+        </div>
+      </aside>
+
       <p className="duel-message" role="status">{state.phase === 'resolving' ? 'Resolviendo los ataques preparados…' : state.message}</p>
       <section
+        ref={duelBoardRef}
         className={`duel-board${boardDropActive ? ' board-drop-active' : ''}`}
         aria-label="Tablero de juego; arrastra aquí una carta de tu mano para jugarla"
         onDragOver={(event) => {
@@ -1179,10 +1254,7 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty }: { initialPlayers
       ))}
 
       {state.phase === 'resolving' && currentOrder?.deaths.map((unit) => {
-        const position = arrowPositions[currentOrder.attackerId]
-        const point = unit.id === currentOrder.attackerId
-          ? position?.from ?? toViewportPoint(currentOrder.from)
-          : position?.to ?? toViewportPoint(currentOrder.to)
+        const point = deathAnimationPosition ?? { x: window.innerWidth / 2, y: window.innerHeight / 2 }
         return (
           <div
             key={`death-${unit.id}-${currentOrder.attackerId}`}
@@ -1196,6 +1268,21 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty }: { initialPlayers
           </div>
         )
       })}
+
+      {deathPreview && (
+        <div className="duel-death-detail-backdrop" onClick={() => setDeathPreview(null)}>
+          <section className="duel-death-detail" role="dialog" aria-modal="true" aria-label={`Detalles de la muerte de ${deathPreview.card.name}`} onClick={(event) => event.stopPropagation()}>
+            <button className="duel-card-preview-close" type="button" onClick={() => setDeathPreview(null)} aria-label="Cerrar detalles">×</button>
+            <img src={getCardArtwork(deathPreview.card.kind)} alt="" />
+            <div>
+              <p className="duel-eyebrow">Carta derrotada · Turno {deathPreview.turn}</p>
+              <h2>{deathPreview.card.name}</h2>
+              <p><strong>{deathPreview.damageReceived} de daño</strong> recibido de <strong>{deathPreview.sourceName}</strong>.</p>
+              <small>Propietario: {deathPreview.playerName}</small>
+            </div>
+          </section>
+        </div>
+      )}
     </main>
   )
 }
