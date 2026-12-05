@@ -1,16 +1,3 @@
-.welcome-screen,
-.simple-screen {
-  position: relative;
-  display: grid;
-  min-height: 100svh;
-  overflow: hidden;
-  place-items: center;
-  color: #eee8da;
-  background-color: #090b0d;
-  background-position: center;
-  background-size: cover;
-}
-
 .welcome-vignette {
   position: absolute;
   inset: 0;
@@ -172,8 +159,7 @@
 .setup-confirmation { margin: 20px 0 0; color: #d8cbb7; font-size: 13px; line-height: 1.6; }
 .setup-confirmation strong { color: #ffb45e; }
 
-.lobby-screen,
-.setup-screen {
+.lobby-screen {
   position: relative;
   min-height: 100svh;
   overflow: hidden;
@@ -341,7 +327,6 @@
 .lobby-footer::before,
 .lobby-footer::after { width: 78px; height: 1px; content: ''; background: #51422c; }
 
-.setup-screen { display: grid; min-height: 100svh; place-items: center; padding: 24px 0; box-sizing: border-box; }
 .setup-shade { background: radial-gradient(ellipse at center, rgb(7 9 11 / 82%), rgb(5 7 9 / 61%)); }
 .setup-card {
   position: relative;

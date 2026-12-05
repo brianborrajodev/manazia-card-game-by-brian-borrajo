@@ -337,8 +337,8 @@ export function InitialSelectionPage({ playerNames, aiDifficulty, playerDeck, pl
     navigate(guestDeckOnly ? state.guestBackTo ?? '/lobby' : pvpDeckBuilderOnly ? '/local/setup' : aiDifficulty ? '/ai/setup' : '/local/setup')
   }
   return (
-    <main className="opening-screen">
-      <header className="opening-header">
+    <main className="opening-screen box-border min-h-svh px-8 pb-12 text-[#f2e8d2] max-[680px]:px-4 max-[680px]:pb-8">
+      <header className="opening-header mx-auto grid h-[76px] w-full max-w-[1320px] grid-cols-[1fr_auto_1fr] items-center">
         <button
           type="button"
           onClick={() => state.phase === 'selection' ? navigate('/lobby', { replace: true }) : goBack()}
