@@ -11,6 +11,7 @@ type DeadUnit = Unit & { damageReceived: number; sourceName: string }
 type CardPreview = InitialCard & { currentHealth?: number }
 type DuelPlayer = InitialPlayer & { life: number; board: Unit[]; mana: number; maxMana: number; fatigue: number }
 type Point = { x: number; y: number }
+const MAX_HAND_SIZE = 9
 type AttackOrder = { id: string; attackerId: string; attacker: Unit; targetId: string | null; target: Unit | null; deaths: DeadUnit[]; luckRoll: number; missed: boolean; from: Point; to: Point }
 type DeathRecord = { id: string; card: Unit; playerName: string; turn: number; damageReceived: number; sourceName: string }
 type DuelState = {
@@ -91,7 +92,16 @@ function draw(player: DuelPlayer): DuelPlayer {
   }
   const deck = [...player.deck]
   const card = deck.pop()!
-  return { ...player, deck, hand: [...player.hand, card] }
+  return { ...player, deck, hand: player.hand.length < MAX_HAND_SIZE ? [...player.hand, card] : player.hand }
+}
+
+function shuffleCards<T,>(cards: T[]): T[] {
+  const shuffled = [...cards]
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1))
+    ;[shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]]
+  }
+  return shuffled
 }
 
 function startTurn(players: [DuelPlayer, DuelPlayer], playerIndex: 0 | 1): [DuelPlayer, DuelPlayer] {
@@ -148,6 +158,7 @@ function nextTurn(state: DuelState, players: [DuelPlayer, DuelPlayer]): DuelStat
     })),
   }
   const nextPlayers = startTurn(afterOutgoingTurn, nextPlayer)
+  const burnedDraw = players[nextPlayer].hand.length >= MAX_HAND_SIZE && players[nextPlayer].deck.length > 0
   if (nextPlayers[nextPlayer].life <= 0) {
     return { ...state, players: nextPlayers, phase: 'finished', winner: state.currentPlayer, attacks: [], selectedAttackerId: null, message: `${nextPlayers[nextPlayer].name} perdió al quedarse sin vida.` }
   }
@@ -155,18 +166,31 @@ function nextTurn(state: DuelState, players: [DuelPlayer, DuelPlayer]): DuelStat
     ...state, players: nextPlayers, currentPlayer: nextPlayer, turn: state.turn + 1,
     timer: 60, phase: 'turn', attacks: [], resolutionIndex: 0,
     selectedAttackerId: null, selectedFrom: null, pendingYuno: false, pendingYunoUnitId: null,
-    message: `Turno de ${nextPlayers[nextPlayer].name}. Roba una carta y prepara tus acciones.`,
+    message: burnedDraw
+      ? `Turno de ${nextPlayers[nextPlayer].name}. La carta robada se rompió porque la mano ya tenía ${MAX_HAND_SIZE} cartas.`
+      : `Turno de ${nextPlayers[nextPlayer].name}. Roba una carta y prepara tus acciones.`,
   }
 }
 
 function createState({ initialPlayers, aiDifficulty }: { initialPlayers: [InitialPlayer, InitialPlayer]; aiDifficulty?: AIDifficulty }): DuelState {
-  const makePlayer = (player: InitialPlayer): DuelPlayer => ({
-    ...player, deck: [...player.deck], hand: [...player.hand], life: 30,
-    board: [], mana: 0, maxMana: 0, fatigue: 0,
-  })
+  const makePlayer = (player: InitialPlayer): DuelPlayer => {
+    const originalCards = [...player.deck, ...player.hand]
+    const cards = Array.from({ length: 3 }, (_, copyIndex) => originalCards.map((card) => ({
+      ...card,
+      id: `${card.id}-copy-${copyIndex + 1}`,
+    }))).flat()
+    const handIds = new Set(player.hand.map((card) => `${card.id}-copy-1`))
+    const hand = cards.filter((card) => handIds.has(card.id))
+    const deck = shuffleCards(cards.filter((card) => !handIds.has(card.id)))
+    return {
+      ...player, deck, hand, life: 30,
+      board: [], mana: 0, maxMana: 0, fatigue: 0,
+    }
+  }
   const players: [DuelPlayer, DuelPlayer] = [makePlayer(initialPlayers[0]), makePlayer(initialPlayers[1])]
   const first = aiDifficulty ? 0 : (Math.random() < .5 ? 0 : 1) as 0 | 1
-  const started = startTurn(players, first)
+  players[first] = { ...players[first], mana: 1, maxMana: 1 }
+  const started = players
   return {
     players: started, phase: 'turn', currentPlayer: first, turn: 1, timer: 60,
     attacks: [], resolutionIndex: 0, selectedAttackerId: null, selectedFrom: null,
@@ -728,19 +752,44 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty }: { initialPlayers
   const [boardDropActive, setBoardDropActive] = useState(false)
   const [dropInsertionIndex, setDropInsertionIndex] = useState<number | null>(null)
   const duelBoardRef = useRef<HTMLElement>(null)
+  const duelMidlineRef = useRef<HTMLDivElement>(null)
+  const playerUtilityRef = useRef<HTMLElement>(null)
   const units = useRef(new Map<string, HTMLButtonElement>())
-  const heroes = useRef(new Map<number, HTMLButtonElement>())
+  const heroes = useRef(new Map<number, HTMLElement>())
   const entryStrikeIndex = useRef(0)
   const healBurstIndex = useRef(0)
   const attackFailureIndex = useRef(0)
   const active = state.players[state.currentPlayer]
   const enemyIndex = (1 - state.currentPlayer) as 0 | 1
   const enemy = state.players[enemyIndex]
+  const isAiTurn = Boolean(aiDifficulty && state.currentPlayer === 1)
+  const upperPlayer = isAiTurn ? active : enemy
+  const lowerPlayer = isAiTurn ? enemy : active
+  const upperPlayerIndex = isAiTurn ? state.currentPlayer : enemyIndex
+  const lowerPlayerIndex = isAiTurn ? enemyIndex : state.currentPlayer
   const taunts = enemy.board.filter((unit) => unit.taunt)
-  const selected = active.board.find((unit) => unit.id === state.selectedAttackerId)
   const draggedCard = active.hand.find((card) => card.id === draggingCardId)
   const currentOrder = state.phase === 'resolving' ? state.attacks[state.resolutionIndex] : null
   const aimingUnitId = state.selectedAttackerId ?? (state.pendingYuno ? state.pendingYunoUnitId : null)
+
+  useEffect(() => {
+    const midline = duelMidlineRef.current
+    const utility = playerUtilityRef.current
+    if (!midline || !utility) return
+
+    const updateDividerPosition = () => {
+      const bounds = midline.getBoundingClientRect()
+      utility.style.setProperty('--duel-divider-y', `${bounds.top + bounds.height / 2}px`)
+    }
+    const observer = new ResizeObserver(updateDividerPosition)
+    observer.observe(midline)
+    window.addEventListener('resize', updateDividerPosition)
+    updateDividerPosition()
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', updateDividerPosition)
+    }
+  }, [])
 
   useEffect(() => {
     const history = deathHistoryRef.current
@@ -766,7 +815,7 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty }: { initialPlayers
 
   useEffect(() => {
     if (!aiDifficulty || state.phase !== 'turn' || state.currentPlayer !== 1) return
-    const timer = window.setTimeout(() => dispatch({ type: 'AI_TURN' }), 900)
+    const timer = window.setTimeout(() => dispatch({ type: 'AI_TURN' }), 3000)
     return () => window.clearTimeout(timer)
   }, [aiDifficulty, state.phase, state.currentPlayer, state.turn])
 
@@ -941,8 +990,24 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty }: { initialPlayers
       : isAttackerShieldBreaking ? currentOrder?.attacker.armor ?? 0 : unit.armor ?? 0
     const hasArmorAura = armorToDisplay > 0
     const isPendingEntryAttack = state.pendingYuno && state.pendingYunoUnitId === unit.id
-    const canTarget = !isOwn && (state.pendingYuno || Boolean(state.selectedAttackerId))
-    const disabled = state.phase !== 'turn'
+    let projectedTarget = { ...unit }
+    const isProjectedLethal = state.attacks
+      .filter((attack) => attack.targetId === unit.id)
+      .some((attack) => {
+        const attacker = active.board.find((candidate) => candidate.id === attack.attackerId) ?? attack.attacker
+        const dodges = !projectedTarget.silenced && ((projectedTarget.kind === 'luck' && attack.luckRoll < .3) || ((projectedTarget.kind === 'patry' || projectedTarget.kind === 'yuno-boreas') && attack.luckRoll < .1))
+        if (dodges) return false
+        if (projectedTarget.zoraWard && !projectedTarget.silenced) {
+          projectedTarget = { ...projectedTarget, zoraWard: false }
+          return false
+        }
+        if (hasEffectImmunity(projectedTarget)) return false
+        projectedTarget = { ...projectedTarget, ...receiveDamage(projectedTarget, attacker, attacker.attack) }
+        return projectedTarget.currentHealth <= 0
+      })
+    const canTarget = !isOwn && !isProjectedLethal && (state.pendingYuno || Boolean(state.selectedAttackerId))
+    const disabled = state.phase !== 'turn' || isAiTurn
+      || (!isOwn && isProjectedLethal && (state.pendingYuno || Boolean(state.selectedAttackerId)))
       || (!isOwn && !state.pendingYuno && Boolean(state.selectedAttackerId) && taunts.length > 0 && !unit.taunt)
     return (
       <button
@@ -986,6 +1051,7 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty }: { initialPlayers
         {unit.kind === 'langris' && (unit.langrisBoostTurns ?? 0) > 0 && <span className="duel-status-badge status-langris">+1 ATQ · {unit.langrisBoostTurns}</span>}
         {unit.reviveAvailable && <span className="duel-status-badge status-revive">REVIVE</span>}
         {unit.zoraWard && <span className="duel-status-badge status-ward">TRAMPA</span>}
+        {isProjectedLethal && <span className="duel-lethal-skull" aria-label="Los ataques preparados derrotarán esta carta">☠</span>}
         <strong>{unit.name}</strong>
         <span className="duel-unit-stats"><b>{unit.attack} ATQ</b><b>{unit.currentHealth}/{unit.health} VIDA</b></span>
         {isPlanned && <span className="duel-planned-label">ATAQUE PREPARADO</span>}
@@ -1021,7 +1087,7 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty }: { initialPlayers
 
   return (
     <main
-      className="duel-screen"
+      className="duel-screen relative box-border flex h-screen h-dvh min-h-0 flex-col overflow-hidden px-7 py-0 text-[#efe6d5] max-[680px]:px-[10px]"
       onPointerMove={onPointerMove}
       onClick={(event) => {
         if (!state.selectedAttackerId) return
@@ -1048,7 +1114,7 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty }: { initialPlayers
         )}
       </svg>
 
-      <header className="duel-header">
+      <header className="duel-header relative z-[2] grid h-[66px] grid-cols-[1fr_auto_1fr] items-center">
         <button className="duel-exit" type="button" onClick={() => navigate('/lobby', { replace: true })}><span className="duel-exit-icon" aria-hidden="true">×</span>Salir de la partida</button>
         <span className="duel-title">MANAZIA <small>· DUELO LOCAL</small></span>
         <span className="duel-timer">{String(Math.floor(state.timer / 60)).padStart(2, '0')}:{String(state.timer % 60).padStart(2, '0')}</span>
@@ -1075,6 +1141,18 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty }: { initialPlayers
         </div>
       </aside>
 
+      <aside ref={playerUtilityRef} className="duel-player-utility" aria-label={`Recursos de ${active.name}`}>
+        <div className="duel-turn-badge duel-utility-turn-badge">Turno {state.turn} · {active.name} juega</div>
+        <div className="duel-utility-mana duel-utility-opponent-mana">
+          <span>MANÁ RIVAL</span>
+          <strong>{upperPlayer.mana}<small>/{upperPlayer.maxMana}</small></strong>
+        </div>
+        <div className="duel-utility-mana duel-utility-own-mana">
+          <span>MANÁ</span>
+          <strong>{lowerPlayer.mana}<small>/{lowerPlayer.maxMana}</small></strong>
+        </div>
+      </aside>
+
       <p className="duel-message" role="status">{state.phase === 'resolving' ? 'Resolviendo los ataques preparados…' : state.message}</p>
       <section
         ref={duelBoardRef}
@@ -1097,64 +1175,58 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty }: { initialPlayers
         onDrop={dropCardOnBoard}
       >
         <div className="duel-player opponent-player">
-          <div className="duel-player-info"><strong>{enemy.name}</strong><span>{enemy.deck.length} cartas en mazo</span></div>
+          <div className="duel-player-info"><strong>{upperPlayer.name}</strong><span>{upperPlayer.deck.length} cartas en mazo</span></div>
           <button
-            ref={(element) => { if (element) heroes.current.set(enemyIndex, element); else heroes.current.delete(enemyIndex) }}
+            ref={(element) => { if (element) heroes.current.set(upperPlayerIndex, element); else heroes.current.delete(upperPlayerIndex) }}
             type="button"
-            className={`duel-hero${state.selectedAttackerId && taunts.length === 0 ? ' hero-targetable' : ''}${state.phase === 'resolving' && currentOrder?.targetId === null ? ' hero-hit' : ''}`}
-            disabled={state.phase !== 'turn' || !state.selectedAttackerId || state.pendingYuno || taunts.length > 0}
+            className={`duel-hero${state.selectedAttackerId && taunts.length === 0 ? ' hero-targetable' : ''}${state.phase === 'resolving' && currentOrder?.targetId === null && upperPlayerIndex === enemyIndex ? ' hero-hit' : ''}`}
+            disabled={state.phase !== 'turn' || isAiTurn || !state.selectedAttackerId || state.pendingYuno || taunts.length > 0}
             onClick={(event) => dispatch({ type: 'CHOOSE_TARGET', targetId: null, to: pointFrom(event.currentTarget), luckRoll: Math.random() })}
-            aria-label={`${enemy.name}, ${enemy.life} de vida`}
-          >{enemy.life}<small>VIDA</small>{state.phase === 'resolving' && currentOrder?.targetId === null && <span className="duel-impact-smoke" aria-hidden="true" />}</button>
-          <span className="duel-mana">{enemy.mana}/{enemy.maxMana} MANÁ</span>
+            aria-label={`${upperPlayer.name}, ${upperPlayer.life} de vida`}
+          >{upperPlayer.life}<small>VIDA</small>{state.phase === 'resolving' && currentOrder?.targetId === null && upperPlayerIndex === enemyIndex && <span className="duel-impact-smoke" aria-hidden="true" />}</button>
         </div>
         <div className="duel-row enemy-row">
-          {enemy.board.filter((unit) => (unit.banishedTurns ?? 0) <= 0).length ? enemy.board.filter((unit) => (unit.banishedTurns ?? 0) <= 0).map((unit) => renderUnit(unit, false)) : <span className="duel-empty">El campo rival está vacío</span>}
+          {upperPlayer.board.filter((unit) => (unit.banishedTurns ?? 0) <= 0).length ? upperPlayer.board.filter((unit) => (unit.banishedTurns ?? 0) <= 0).map((unit) => renderUnit(unit, upperPlayerIndex === state.currentPlayer)) : <span className="duel-empty">El campo rival está vacío</span>}
         </div>
-        <div className="duel-midline"><span>VS</span></div>
+        <div ref={duelMidlineRef} className="duel-midline">
+          <span>VS</span>
+          <button type="button" className="duel-end-turn duel-midline-end-turn" disabled={state.phase !== 'turn' || state.pendingYuno} onClick={() => dispatch({ type: 'END_TURN' })}>
+            {state.attacks.length ? `Terminar turno · ${state.attacks.length} ataque(s)` : 'Terminar turno'}
+          </button>
+        </div>
         <div className={`duel-row own-row${boardDropActive ? ' own-row-drop-active' : ''}`}>
-          {active.board.length || (boardDropActive && draggingCardId) ? (
+          {lowerPlayer.board.length || (boardDropActive && draggingCardId) ? (
             <>
-              {active.board.filter((unit) => (unit.banishedTurns ?? 0) <= 0).map((unit, index) => (
+              {lowerPlayer.board.filter((unit) => (unit.banishedTurns ?? 0) <= 0).map((unit, index) => (
                 <Fragment key={unit.id}>
                   {boardDropActive && draggedCard && dropInsertionIndex === index && renderDropPreview(draggedCard)}
-                  {renderUnit(unit, true)}
+                  {renderUnit(unit, lowerPlayerIndex === state.currentPlayer)}
                 </Fragment>
               ))}
-              {boardDropActive && draggedCard && dropInsertionIndex === active.board.length && renderDropPreview(draggedCard)}
+              {boardDropActive && draggedCard && dropInsertionIndex === lowerPlayer.board.length && renderDropPreview(draggedCard)}
             </>
           ) : <span className="duel-empty">Juega una carta para invocarla</span>}
         </div>
         <div className="duel-player own-player">
-          <div className="duel-player-info"><strong>{active.name}</strong><span>{active.deck.length} cartas en mazo</span></div>
-          <span className="duel-hero own-hero">{active.life}<small>VIDA</small></span>
-          <span className="duel-mana">{active.mana}/{active.maxMana} MANÁ</span>
+          <div className="duel-player-info"><strong>{lowerPlayer.name}</strong><span>{lowerPlayer.deck.length} cartas en mazo</span></div>
+          <span ref={(element) => { if (element) heroes.current.set(lowerPlayerIndex, element); else heroes.current.delete(lowerPlayerIndex) }} className={`duel-hero own-hero${state.phase === 'resolving' && currentOrder?.targetId === null && lowerPlayerIndex === enemyIndex ? ' hero-hit' : ''}`}>
+            {lowerPlayer.life}<small>VIDA</small>
+            {state.phase === 'resolving' && currentOrder?.targetId === null && lowerPlayerIndex === enemyIndex && <span className="duel-impact-smoke" aria-hidden="true" />}
+          </span>
         </div>
       </section>
 
-      <section className="duel-hand-section">
-        <div className="duel-hand-header"><h2>{aiDifficulty && state.currentPlayer === 1 ? 'Mano de la IA' : `Mano de ${active.name}`}</h2><span>Turno {state.turn} · {active.name} juega</span></div>
-        {state.attacks.length > 0 && (
-          <div className="duel-attack-queue" aria-live="polite">
-            <strong>Se resolverán al terminar el turno:</strong>
-            {state.attacks.map((order) => {
-              const attacker = active.board.find((unit) => unit.id === order.attackerId) ?? order.attacker
-              const target = order.targetId ? enemy.board.find((unit) => unit.id === order.targetId)?.name ?? 'objetivo derrotado' : enemy.name
-              const targetUnit = order.targetId ? enemy.board.find((unit) => unit.id === order.targetId) ?? order.target : null
-              const damage = targetUnit
-                ? targetUnit.currentHealth - receiveDamage(targetUnit, attacker, attacker.attack).currentHealth
-                : attacker.attack
-              return <span key={order.attackerId}>{attacker.name} → {target} · {damage} daño</span>
-            })}
-          </div>
-        )}
+      <div className="duel-turn-badge">Turno {state.turn} · {active.name} juega</div>
+      <div className="duel-card-hand-panel">
+        <div className="duel-hand-counter">Mano {active.hand.length}/9</div>
         <div className="duel-hand">
           {aiDifficulty && state.currentPlayer === 1
-            ? <span className="duel-empty-hand">La IA está pensando…</span>
-            : active.hand.map((card) => (
+            ? null
+            : active.hand.map((card, index) => (
             <button
               key={card.id}
               type="button"
+              style={{ zIndex: index + 1 }}
               className={`duel-hand-card kind-${card.kind}${!canPlayFromHand(card) ? ' card-cannot-play' : ''}${draggingCardId === card.id ? ' card-dragging' : ''}`}
               disabled={state.phase !== 'turn'}
               draggable={canPlayFromHand(card)}
@@ -1177,16 +1249,8 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty }: { initialPlayers
               <span className="hand-card-stats"><b>{card.attack} ATQ</b><b>{card.health} VIDA</b></span>
             </button>
           ))}
-          {!(aiDifficulty && state.currentPlayer === 1) && !active.hand.length && <span className="duel-empty-hand">No quedan cartas en tu mano.</span>}
         </div>
-        <footer className="duel-controls">
-          <span>{aiDifficulty && state.currentPlayer === 1 ? `${active.name} · dificultad ${aiDifficulty}` : state.pendingYuno ? 'Selecciona una unidad rival para resolver la habilidad de Yuno.' : selected ? `Apuntando con ${selected.name}: mueve la flecha y haz clic en el objetivo. Los ataques se ejecutan al terminar el turno.` : state.selectedAttackerId ? 'Fija un objetivo o vuelve a hacer clic en tu atacante para cancelar.' : 'Selecciona una unidad preparada y fija su objetivo. Vuelve a pulsar el atacante para editar un plan.'}</span>
-          {state.selectedAttackerId && <button type="button" className="duel-secondary-button" onClick={() => dispatch({ type: 'CANCEL_SELECTION' })}>Cancelar selección</button>}
-          <button type="button" className="duel-end-turn" disabled={state.phase !== 'turn' || state.pendingYuno} onClick={() => dispatch({ type: 'END_TURN' })}>
-            {state.attacks.length ? `Terminar turno · ${state.attacks.length} ataque(s)` : 'Terminar turno'}
-          </button>
-        </footer>
-      </section>
+      </div>
 
       {previewCard && (
         <div className="duel-card-preview-backdrop" onClick={() => setPreviewCard(null)}>

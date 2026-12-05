@@ -11,7 +11,7 @@ import '../styles/App.css'
 
 function WelcomePage() {
   return (
-    <main className="welcome-screen" style={{ backgroundImage: `url(${loginArtwork})` }}>
+    <main className="welcome-screen relative grid min-h-svh place-items-center overflow-hidden bg-[#090b0d] bg-cover bg-center text-[#eee8da]" style={{ backgroundImage: `url(${loginArtwork})` }}>
       <div className="welcome-vignette" />
       <section className="welcome-content" aria-labelledby="brand-title">
         <p className="eyebrow">Un juego de cartas y destino</p>
@@ -32,7 +32,7 @@ function WelcomePage() {
 
 function LoginPage() {
   return (
-    <main className="simple-screen">
+    <main className="simple-screen relative grid min-h-svh place-items-center overflow-hidden bg-[#090b0d] text-[#eee8da]">
       <section className="simple-card">
         <p className="eyebrow">Tu leyenda te espera</p>
         <h1>Iniciar sesión</h1>
@@ -54,7 +54,7 @@ function LoginPage() {
 function GuestPage() {
   const navigate = useNavigate()
   return (
-    <main className="setup-screen" style={{ backgroundImage: `url(${loginArtwork})` }}>
+    <main className="setup-screen relative box-border grid min-h-svh place-items-center bg-cover bg-center py-6" style={{ backgroundImage: `url(${loginArtwork})` }}>
       <div className="setup-shade" />
       <section className="setup-card guest-entry-card">
         <BackButton className="lobby-back setup-back" fallback="/" label="← Volver" />
@@ -142,7 +142,7 @@ function DeckCollectionPage() {
   }
 
   return (
-    <main className="setup-screen deck-collection-screen" style={{ backgroundImage: `url(${loginArtwork})` }}>
+    <main className="setup-screen deck-collection-screen relative box-border grid min-h-svh place-items-center bg-cover bg-center py-6" style={{ backgroundImage: `url(${loginArtwork})` }}>
       <div className="setup-shade" />
       <section className="account-decks-panel">
         <BackButton className="lobby-back setup-back" fallback="/lobby" label="← Volver a modos" />
@@ -186,7 +186,7 @@ function AIDifficultyPage() {
   const location = useLocation()
   const state = location.state as { playerDeck?: InitialCard[] } | null
   return (
-    <main className="setup-screen" style={{ backgroundImage: `url(${loginArtwork})` }}>
+    <main className="setup-screen relative box-border grid min-h-svh place-items-center bg-cover bg-center py-6" style={{ backgroundImage: `url(${loginArtwork})` }}>
       <div className="setup-shade" />
       <section className="setup-card difficulty-card">
         <BackButton className="lobby-back setup-back" fallback="/lobby" label="← Volver al menú" />
@@ -221,7 +221,7 @@ function LocalSetupPage() {
   }
 
   return (
-    <main className="setup-screen" style={{ backgroundImage: `url(${loginArtwork})` }}>
+    <main className="setup-screen relative box-border grid min-h-svh place-items-center bg-cover bg-center py-6" style={{ backgroundImage: `url(${loginArtwork})` }}>
       <div className="setup-shade" />
       <section className="setup-card">
         <BackButton className="lobby-back setup-back" fallback="/lobby" label="← Volver a modos" />
@@ -253,7 +253,7 @@ function AISetupPage() {
     navigate('/local/selection', { state: { playerNames: [playerName.trim() || 'Jugador', `IA · ${difficulty}`], aiDifficulty: difficulty, playerDeck: setupState?.playerDeck } })
   }
   return (
-    <main className="setup-screen" style={{ backgroundImage: `url(${loginArtwork})` }}>
+    <main className="setup-screen relative box-border grid min-h-svh place-items-center bg-cover bg-center py-6" style={{ backgroundImage: `url(${loginArtwork})` }}>
       <div className="setup-shade" />
       <section className="setup-card">
         <BackButton className="lobby-back setup-back" fallback="/ai/difficulty" label="← Volver al mazo" />
