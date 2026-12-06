@@ -1,8 +1,13 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
-import loginArtwork from '../../../docs/design/manazia-login-page.png'
+import loginArtwork from '../assets/images/backgrounds/manazia-login-page.png'
+import welcomeArtwork from '../assets/images/backgrounds/manazia-login-page.jpg'
+import welcomeBackgroundVideo from '../assets/images/backgrounds/manazia-login-page.mp4'
 import modeSelectorBackground from '../assets/images/backgrounds/mode-selector-bg.jpg'
+import guestModalBackground from '../assets/images/backgrounds/background-invitado-modal.jpeg'
+import localPvpBackground from '../assets/images/backgrounds/jugador-vs-jugador-page.jpg'
+import aiSetupBackground from '../assets/images/backgrounds/jugador-vs-ia.jpg'
 import { InitialSelectionPage } from './InitialSelectionPage'
 import { GUEST_DECKS_STORAGE_KEY } from './InitialSelectionPage'
 import type { InitialCard, InitialPlayer } from './InitialSelectionPage'
@@ -11,7 +16,8 @@ import '../styles/App.css'
 
 function WelcomePage() {
   return (
-    <main className="welcome-screen relative grid min-h-svh place-items-center overflow-hidden bg-[#090b0d] bg-cover bg-center text-[#eee8da]" style={{ backgroundImage: `url(${loginArtwork})` }}>
+    <main className="welcome-screen relative grid min-h-svh place-items-center overflow-hidden bg-[#090b0d] bg-cover bg-center text-[#eee8da]" style={{ backgroundImage: `url(${welcomeArtwork})` }}>
+      <video className="welcome-background-video" src={welcomeBackgroundVideo} poster={welcomeArtwork} autoPlay muted loop playsInline aria-hidden="true" />
       <div className="welcome-vignette" />
       <section className="welcome-content" aria-labelledby="brand-title">
         <p className="eyebrow">Un juego de cartas y destino</p>
@@ -54,11 +60,13 @@ function LoginPage() {
 function GuestPage() {
   const navigate = useNavigate()
   return (
-    <main className="setup-screen relative box-border grid min-h-svh place-items-center bg-cover bg-center py-6" style={{ backgroundImage: `url(${loginArtwork})` }}>
+    <main className="setup-screen relative box-border grid min-h-svh place-items-center bg-cover bg-center py-6" style={{ backgroundImage: `url(${guestModalBackground})` }}>
       <div className="setup-shade" />
       <section className="setup-card guest-entry-card">
-        <BackButton className="lobby-back setup-back" fallback="/" label="← Volver" />
-        <p className="eyebrow">Partida como invitado</p>
+        <div className="guest-entry-heading">
+          <BackButton className="lobby-back setup-back" fallback="/" label="← Volver" />
+          <p className="eyebrow">Partida como invitado</p>
+        </div>
         <h1>Tu mazo inicial</h1>
         <p className="intro">Necesitarás un mazo de 10 cartas para jugar. Puedes crearlo ahora o hacerlo más tarde, al entrar en un modo.</p>
         <div className="guest-entry-actions">
@@ -186,11 +194,13 @@ function AIDifficultyPage() {
   const location = useLocation()
   const state = location.state as { playerDeck?: InitialCard[] } | null
   return (
-    <main className="setup-screen relative box-border grid min-h-svh place-items-center bg-cover bg-center py-6" style={{ backgroundImage: `url(${loginArtwork})` }}>
+    <main className="setup-screen relative box-border grid min-h-svh place-items-center bg-cover bg-center py-6" style={{ backgroundImage: `url(${aiSetupBackground})` }}>
       <div className="setup-shade" />
       <section className="setup-card difficulty-card">
-        <BackButton className="lobby-back setup-back" fallback="/lobby" label="← Volver al menú" />
-        <p className="eyebrow">Jugador vs IA</p>
+        <div className="difficulty-card-heading">
+          <BackButton className="lobby-back setup-back" fallback="/lobby" label="← Volver al menú" />
+          <p className="eyebrow">Jugador vs IA</p>
+        </div>
         <h1>Elige la dificultad</h1>
         <p className="intro">Cada nivel cambia la estrategia de tu rival.</p>
         <div className="difficulty-options">
@@ -221,7 +231,7 @@ function LocalSetupPage() {
   }
 
   return (
-    <main className="setup-screen relative box-border grid min-h-svh place-items-center bg-cover bg-center py-6" style={{ backgroundImage: `url(${loginArtwork})` }}>
+    <main className="setup-screen relative box-border grid min-h-svh place-items-center bg-cover bg-center py-6" style={{ backgroundImage: `url(${localPvpBackground})` }}>
       <div className="setup-shade" />
       <section className="setup-card">
         <BackButton className="lobby-back setup-back" fallback="/lobby" label="← Volver a modos" />
@@ -253,7 +263,7 @@ function AISetupPage() {
     navigate('/local/selection', { state: { playerNames: [playerName.trim() || 'Jugador', `IA · ${difficulty}`], aiDifficulty: difficulty, playerDeck: setupState?.playerDeck } })
   }
   return (
-    <main className="setup-screen relative box-border grid min-h-svh place-items-center bg-cover bg-center py-6" style={{ backgroundImage: `url(${loginArtwork})` }}>
+    <main className="setup-screen relative box-border grid min-h-svh place-items-center bg-cover bg-center py-6" style={{ backgroundImage: `url(${aiSetupBackground})` }}>
       <div className="setup-shade" />
       <section className="setup-card">
         <BackButton className="lobby-back setup-back" fallback="/ai/difficulty" label="← Volver al mazo" />

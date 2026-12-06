@@ -43,8 +43,8 @@ Vite queda disponible en [http://localhost:5173](http://localhost:5173). Detén 
 - `src/front/pages/LocalDuelPage.tsx`: estado y reglas de la partida local y contra IA.
 - `src/front/components/cardArtwork.ts`: asociación de cartas con ilustraciones.
 - `src/front/styles/`: estilos de las pantallas y estilos globales.
-- `src/front/tests/`: pruebas automatizadas.
-- `docs/design/`: referencias visuales; `docs/database/`: propuesta de esquema de datos, no conectada a un backend.
+- `src/front/tests/`: pruebas de frontend; `src/back/tests/`: pruebas de backend (preparado para cuando exista backend).
+- `docs/design/`: diseño SVG de Figma; `src/front/assets/images/backgrounds/`: fondos rasterizados de la aplicación; `docs/database/`: propuesta de esquema de datos, no conectada a un backend.
 - `docs/adr/`: decisiones de arquitectura aceptadas.
 
 Las decisiones que condicionan cambios futuros están resumidas en [`AGENTS.md`](AGENTS.md). No hay actualmente un servidor, persistencia de cuentas ni lógica de partidas online.

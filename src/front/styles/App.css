@@ -1,3 +1,5 @@
+.welcome-background-video { position: absolute; z-index: 0; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 75%; transform: scale(1.18); pointer-events: none; }
+
 .welcome-vignette {
   position: absolute;
   inset: 0;
@@ -16,6 +18,8 @@
   box-shadow: 0 24px 90px rgb(0 0 0 / 52%), inset 0 0 34px rgb(214 141 58 / 4%);
   backdrop-filter: blur(5px);
 }
+
+.welcome-content { background: transparent; border: 0; box-shadow: none; backdrop-filter: none; }
 
 .eyebrow {
   margin: 0 0 24px;
@@ -255,22 +259,22 @@
   background-size: cover;
 }
 .mode-local .mode-art {
-  background-image: linear-gradient(180deg, rgb(20 13 9 / 12%), rgb(9 12 14 / 65%)), url('../docs/design/manazia-after-login-page.png');
+  background-image: linear-gradient(180deg, rgb(20 13 9 / 12%), rgb(9 12 14 / 65%)), url('../assets/images/backgrounds/manazia-after-login-page.png');
   background-position: center, -168px -286px;
   background-size: cover, 1440px 900px;
 }
 .mode-ai .mode-art {
-  background-image: linear-gradient(180deg, rgb(20 13 9 / 12%), rgb(9 12 14 / 65%)), url('../docs/design/manazia-after-login-page.png');
+  background-image: linear-gradient(180deg, rgb(20 13 9 / 12%), rgb(9 12 14 / 65%)), url('../assets/images/backgrounds/manazia-after-login-page.png');
   background-position: center, -168px -286px;
   background-size: cover, 1440px 900px;
 }
 .mode-online .mode-art {
-  background-image: linear-gradient(180deg, rgb(9 15 24 / 5%), rgb(9 12 16 / 64%)), url('../docs/design/manazia-after-login-page.png');
+  background-image: linear-gradient(180deg, rgb(9 15 24 / 5%), rgb(9 12 16 / 64%)), url('../assets/images/backgrounds/manazia-after-login-page.png');
   background-position: center, -544px -286px;
   background-size: cover, 1440px 900px;
 }
 .mode-ranked .mode-art {
-  background-image: linear-gradient(180deg, rgb(27 13 7 / 5%), rgb(12 10 10 / 58%)), url('../docs/design/manazia-after-login-page.png');
+  background-image: linear-gradient(180deg, rgb(27 13 7 / 5%), rgb(12 10 10 / 58%)), url('../assets/images/backgrounds/manazia-after-login-page.png');
   background-position: center, -920px -286px;
   background-size: cover, 1440px 900px;
 }
@@ -392,6 +396,12 @@
 .create-deck-prompt .action-button { min-height: 42px; flex: 0 0 auto; font-size: 12px; }
 .guest-entry-actions { display: grid; gap: 10px; margin-top: 24px; }
 .guest-entry-actions .action-button { width: 100%; }
+.guest-entry-heading { position: relative; display: flex; min-height: 36px; align-items: center; justify-content: center; margin-bottom: 24px; }
+.guest-entry-heading .setup-back { position: absolute; left: 0; margin: 0; }
+.guest-entry-heading .eyebrow { margin: 0; text-align: center; }
+.difficulty-card-heading { display: grid; min-height: 36px; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; margin-bottom: 24px; }
+.difficulty-card-heading .setup-back { grid-column: 1; justify-self: start; margin: 0; }
+.difficulty-card-heading .eyebrow { grid-column: 2; margin: 0; text-align: center; }
 .guest-entry-card .guest-deck-notice { margin: 18px 0 0; }
 .deck-slot-actions { display: flex; flex: 0 0 auto; gap: 8px; }
 
@@ -417,6 +427,12 @@
   .lobby-footer { margin-top: 30px; font-size: 8px; letter-spacing: .08em; }
   .lobby-footer::before, .lobby-footer::after { width: 24px; }
   .setup-card { width: calc(100% - 32px); padding: 28px 22px; }
+  .guest-entry-heading { min-height: 32px; }
+  .guest-entry-heading .setup-back { min-height: 32px; padding: 0 8px; font-size: 10px; }
+  .guest-entry-heading .eyebrow { font-size: 9px; letter-spacing: .18em; }
+  .difficulty-card-heading { min-height: 0; grid-template-columns: 1fr; justify-items: center; gap: 8px; }
+  .difficulty-card-heading .setup-back { grid-row: 1; justify-self: start; min-height: 32px; padding: 0 8px; font-size: 9px; }
+  .difficulty-card-heading .eyebrow { grid-row: 2; font-size: 9px; letter-spacing: .18em; }
   .account-decks-panel { width: calc(100% - 32px); padding: 26px 18px; }
   .account-decks-panel .setup-back { margin-bottom: 22px; }
   .account-deck-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
