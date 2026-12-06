@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
-import loginArtwork from '../assets/images/backgrounds/manazia-login-page.png'
 import welcomeArtwork from '../assets/images/backgrounds/manazia-login-page.jpg'
 import welcomeBackgroundVideo from '../assets/images/backgrounds/manazia-login-page.mp4'
 import modeSelectorBackground from '../assets/images/backgrounds/mode-selector-bg.jpg'
 import guestModalBackground from '../assets/images/backgrounds/background-invitado-modal.jpeg'
 import localPvpBackground from '../assets/images/backgrounds/jugador-vs-jugador-page.jpg'
 import aiSetupBackground from '../assets/images/backgrounds/jugador-vs-ia.jpg'
+import { SiteNavbar } from '../components/SiteNavbar'
 import { InitialSelectionPage } from './InitialSelectionPage'
 import { GUEST_DECKS_STORAGE_KEY } from './InitialSelectionPage'
 import type { InitialCard, InitialPlayer } from './InitialSelectionPage'
@@ -63,10 +63,7 @@ function GuestPage() {
     <main className="setup-screen relative box-border grid min-h-svh place-items-center bg-cover bg-center py-6" style={{ backgroundImage: `url(${guestModalBackground})` }}>
       <div className="setup-shade" />
       <section className="setup-card guest-entry-card">
-        <div className="guest-entry-heading">
-          <BackButton className="lobby-back setup-back" fallback="/" label="← Volver" />
-          <p className="eyebrow">Partida como invitado</p>
-        </div>
+        <p className="eyebrow">Partida como invitado</p>
         <h1>Tu mazo inicial</h1>
         <p className="intro">Necesitarás un mazo de 10 cartas para jugar. Puedes crearlo ahora o hacerlo más tarde, al entrar en un modo.</p>
         <div className="guest-entry-actions">
@@ -88,12 +85,6 @@ function LobbyPage() {
   return (
     <main className="lobby-screen" style={{ backgroundImage: `url(${modeSelectorBackground})` }}>
       <div className="lobby-shade" />
-      <header className="lobby-header">
-        <BackButton className="lobby-back" fallback="/guest" label="← Volver" />
-        <Link className="lobby-brand" to="/" aria-label="Manazia, inicio">MANAZIA</Link>
-        <span className="header-spacer" />
-      </header>
-      <div className="lobby-divider"><span /></div>
       <section className="lobby-content" aria-labelledby="lobby-title">
         <h1 id="lobby-title">Elige tu duelo</h1>
         <p className="lobby-subtitle">Elige cómo quieres librar tu próximo duelo.</p>
@@ -150,7 +141,7 @@ function DeckCollectionPage() {
   }
 
   return (
-    <main className="setup-screen deck-collection-screen relative box-border grid min-h-svh place-items-center bg-cover bg-center py-6" style={{ backgroundImage: `url(${loginArtwork})` }}>
+    <main className="setup-screen deck-collection-screen relative box-border grid min-h-svh place-items-center bg-cover bg-center py-6" style={{ backgroundImage: `url(${isAI ? aiSetupBackground : localPvpBackground})` }}>
       <div className="setup-shade" />
       <section className="account-decks-panel">
         <BackButton className="lobby-back setup-back" fallback="/lobby" label="← Volver a modos" />
@@ -197,15 +188,12 @@ function AIDifficultyPage() {
     <main className="setup-screen relative box-border grid min-h-svh place-items-center bg-cover bg-center py-6" style={{ backgroundImage: `url(${aiSetupBackground})` }}>
       <div className="setup-shade" />
       <section className="setup-card difficulty-card">
-        <div className="difficulty-card-heading">
-          <BackButton className="lobby-back setup-back" fallback="/lobby" label="← Volver al menú" />
-          <p className="eyebrow">Jugador vs IA</p>
-        </div>
+        <p className="eyebrow">Jugador vs IA</p>
         <h1>Elige la dificultad</h1>
         <p className="intro">Cada nivel cambia la estrategia de tu rival.</p>
         <div className="difficulty-options">
           {(['Fácil', 'Medio', 'Difícil'] as const).map((difficulty) => (
-            <Link key={difficulty} className="action-button action-primary" to="/guest/mode/ai" state={{ difficulty, playerDeck: state?.playerDeck }}>{difficulty}</Link>
+            <Link key={difficulty} className="action-button action-primary" to="/local/ai/deck-builder" state={{ difficulty, playerDeck: state?.playerDeck }}>{difficulty}</Link>
           ))}
         </div>
       </section>
@@ -234,7 +222,6 @@ function LocalSetupPage() {
     <main className="setup-screen relative box-border grid min-h-svh place-items-center bg-cover bg-center py-6" style={{ backgroundImage: `url(${localPvpBackground})` }}>
       <div className="setup-shade" />
       <section className="setup-card">
-        <BackButton className="lobby-back setup-back" fallback="/lobby" label="← Volver a modos" />
         <p className="eyebrow">Duelo local · 1 contra 1</p>
         <h1>Prepara el duelo</h1>
         <p className="intro">Define los nombres de los dos participantes.</p>
@@ -281,23 +268,39 @@ function AISetupPage() {
 }
 
 function App() {
+  const location = useLocation()
+  const navbarRoutes: Record<string, { backTo: string; backLabel: string; fixed?: boolean }> = {
+    '/guest': { backTo: '/', backLabel: '← Volver' },
+    '/lobby': { backTo: '/guest', backLabel: '← Volver' },
+    '/ai/difficulty': { backTo: '/lobby', backLabel: '← Volver al menú' },
+    '/local/setup': { backTo: '/lobby', backLabel: '← Volver a modos' },
+    '/local/deck-builder': { backTo: '/local/setup', backLabel: '← Volver a nombres', fixed: false },
+    '/local/ai/deck-builder': { backTo: '/ai/difficulty', backLabel: '← Volver a dificultad', fixed: false },
+  }
+  const navbar = location.pathname === '/guest/deck-builder'
+    ? { backTo: (location.state as { guestBackTo?: string } | null)?.guestBackTo ?? '/guest', backLabel: '← Volver', fixed: false }
+    : navbarRoutes[location.pathname]
+
   return (
-    <Routes>
-      <Route path="/" element={<WelcomePage />} />
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/guest" element={<GuestPage />} />
-      <Route path="/guest/deck-builder" element={<GuestDeckBuilderRoute />} />
-      <Route path="/guest/mode/:mode" element={<ModeDeckBuilderRoute />} />
-      <Route path="/lobby" element={<LobbyPage />} />
-      <Route path="/decks/:mode" element={<DeckCollectionPage />} />
-      <Route path="/ai/difficulty" element={<AIDifficultyPage />} />
-      <Route path="/ai/setup" element={<AISetupPage />} />
-      <Route path="/local/setup" element={<LocalSetupPage />} />
-      <Route path="/local/deck-builder" element={<PvPDeckBuilderRoute />} />
-      <Route path="/local/selection" element={<InitialSelectionRoute />} />
-      <Route path="/local/game" element={<LocalDuelRoute />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <>
+      {navbar && <SiteNavbar backTo={navbar.backTo} backLabel={navbar.backLabel} fixed={navbar.fixed !== false} />}
+      <Routes>
+        <Route path="/" element={<WelcomePage />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/guest" element={<GuestPage />} />
+        <Route path="/guest/deck-builder" element={<GuestDeckBuilderRoute />} />
+        <Route path="/local/:mode/deck-builder" element={<ModeDeckBuilderRoute />} />
+        <Route path="/lobby" element={<LobbyPage />} />
+        <Route path="/decks/:mode" element={<DeckCollectionPage />} />
+        <Route path="/ai/difficulty" element={<AIDifficultyPage />} />
+        <Route path="/ai/setup" element={<AISetupPage />} />
+        <Route path="/local/setup" element={<LocalSetupPage />} />
+        <Route path="/local/deck-builder" element={<PvPDeckBuilderRoute />} />
+        <Route path="/local/selection" element={<InitialSelectionRoute />} />
+        <Route path="/local/game" element={<LocalDuelRoute />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </>
   )
 }
 

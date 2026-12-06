@@ -3,6 +3,7 @@
     radial-gradient(ellipse at 50% 38%, rgb(53 40 29 / 58%), transparent 54%),
     linear-gradient(145deg, #111719, #090d10 52%, #17100e);
 }
+.opening-screen.has-global-navbar { overflow-x: clip; padding-top: 78px; }
 
 .opening-header {
   border-bottom: 1px solid rgb(199 157 92 / 30%);
@@ -229,6 +230,7 @@
 
 @media (max-width: 760px) {
   .opening-screen { padding: 0 16px 36px; }
+  .opening-screen.has-global-navbar { padding-top: 78px; }
   .opening-header { height: 65px; }
   .opening-back { font-size: 10px; }
   .opening-brand { font-size: 18px; }
