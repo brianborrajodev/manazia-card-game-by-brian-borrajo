@@ -1151,6 +1151,16 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty }: { initialPlayers
           <span>MANÁ</span>
           <strong>{lowerPlayer.mana}<small>/{lowerPlayer.maxMana}</small></strong>
         </div>
+        <div className="duel-utility-deck" aria-label={`${lowerPlayer.deck.length} cartas en el mazo de ${lowerPlayer.name}`}>
+          <div className="duel-utility-deck-stack" aria-hidden="true">
+            {lowerPlayer.deck.length > 2 && <span />}
+            {lowerPlayer.deck.length > 1 && <span />}
+            {lowerPlayer.deck.length > 0 && <span />}
+            {!lowerPlayer.deck.length && <span className="duel-utility-deck-empty" />}
+          </div>
+          <strong>{lowerPlayer.deck.length}</strong>
+          <span>CARTAS</span>
+        </div>
       </aside>
 
       <p className="duel-message" role="status">{state.phase === 'resolving' ? 'Resolviendo los ataques preparados…' : state.message}</p>
@@ -1208,7 +1218,7 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty }: { initialPlayers
           ) : <span className="duel-empty">Juega una carta para invocarla</span>}
         </div>
         <div className="duel-player own-player">
-          <div className="duel-player-info"><strong>{lowerPlayer.name}</strong><span>{lowerPlayer.deck.length} cartas en mazo</span></div>
+          <div className="duel-player-info"><strong>{lowerPlayer.name}</strong></div>
           <span ref={(element) => { if (element) heroes.current.set(lowerPlayerIndex, element); else heroes.current.delete(lowerPlayerIndex) }} className={`duel-hero own-hero${state.phase === 'resolving' && currentOrder?.targetId === null && lowerPlayerIndex === enemyIndex ? ' hero-hit' : ''}`}>
             {lowerPlayer.life}<small>VIDA</small>
             {state.phase === 'resolving' && currentOrder?.targetId === null && lowerPlayerIndex === enemyIndex && <span className="duel-impact-smoke" aria-hidden="true" />}
