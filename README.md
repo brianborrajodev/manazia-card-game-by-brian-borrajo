@@ -42,6 +42,7 @@ Vite queda disponible en [http://localhost:5173](http://localhost:5173). Detén 
 - `src/front/pages/InitialSelectionPage.tsx`: catálogo de cartas, construcción de mazos y selección de mano inicial.
 - `src/front/pages/LocalDuelPage.tsx`: estado y reglas de la partida local y contra IA.
 - `src/front/components/cardArtwork.ts`: asociación de cartas con ilustraciones.
+- `src/front/components/SiteNavbar.tsx`: navbar global Tailwind, compartido por lobby, configuración y construcción de mazos, dimensionado respecto al viewport.
 - `src/front/styles/`: estilos de las pantallas y estilos globales.
 - `src/front/tests/`: pruebas de frontend; `src/back/tests/`: pruebas de backend (preparado para cuando exista backend).
 - `docs/design/`: diseño SVG de Figma; `src/front/assets/images/backgrounds/`: fondos rasterizados de la aplicación; `docs/database/`: propuesta de esquema de datos, no conectada a un backend.

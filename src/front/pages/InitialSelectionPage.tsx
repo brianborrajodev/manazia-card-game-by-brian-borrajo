@@ -333,12 +333,13 @@ export function InitialSelectionPage({ playerNames, aiDifficulty, playerDeck, pl
       ? left.mana - right.mana || left.name.localeCompare(right.name, 'es')
       : right.mana - left.mana || left.name.localeCompare(right.name, 'es'))
   const showOnlyCurrentPlayer = !state.aiDifficulty && ['selection', 'handoff', 'mulligan-handoff'].includes(state.phase)
+  const usesGlobalNavbar = guestDeckOnly || pvpDeckBuilderOnly
   function goBack() {
     navigate(guestDeckOnly ? state.guestBackTo ?? '/lobby' : pvpDeckBuilderOnly ? '/local/setup' : aiDifficulty ? '/ai/setup' : '/local/setup')
   }
   return (
-    <main className="opening-screen box-border min-h-svh px-8 pb-12 text-[#f2e8d2] max-[680px]:px-4 max-[680px]:pb-8">
-      <header className="opening-header mx-auto grid h-[76px] w-full max-w-[1320px] grid-cols-[1fr_auto_1fr] items-center">
+    <main className={`opening-screen${usesGlobalNavbar ? ' has-global-navbar' : ''} box-border min-h-svh px-8 pb-12 text-[#f2e8d2] max-[680px]:px-4 max-[680px]:pb-8`}>
+      {!usesGlobalNavbar && <header className="opening-header mx-auto grid h-[76px] w-full max-w-[1320px] grid-cols-[1fr_auto_1fr] items-center">
         <button
           type="button"
           onClick={() => state.phase === 'selection' ? navigate('/lobby', { replace: true }) : goBack()}
@@ -346,7 +347,7 @@ export function InitialSelectionPage({ playerNames, aiDifficulty, playerDeck, pl
         >{state.phase === 'selection' ? <><span aria-hidden="true">×</span> Salir de la partida</> : <>← {guestDeckOnly ? 'Volver' : pvpDeckBuilderOnly ? 'Volver a nombres' : 'Volver a modos'}</>}</button>
         <Link to="/" className="opening-brand">MANAZIA</Link>
         <span className="opening-phase-label">{pvpDeckBuilderOnly ? 'JUGADOR VS JUGADOR' : guestDeckOnly ? state.aiDifficulty ? 'JUGADOR VS IA' : 'MAZO INICIAL DE INVITADO' : aiDifficulty ? `JUGADOR VS IA · ${aiDifficulty.toUpperCase()}` : 'JUGADOR VS JUGADOR · LOCAL'}</span>
-      </header>
+      </header>}
 
       {!guestDeckOnly && !pvpDeckBuilderOnly && <>
         <section className={`hero-lives${showOnlyCurrentPlayer ? ' hero-lives-single' : ''}`} aria-label="Vida de los héroes">
