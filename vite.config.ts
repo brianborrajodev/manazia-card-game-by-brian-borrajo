@@ -13,6 +13,9 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   test: {
     environment: 'node',
-    include: ['src/front/tests/**/*.{test,spec}.{ts,tsx}'],
+    include: [
+      'src/front/tests/**/*.{test,spec}.{ts,tsx}',
+      'src/back/tests/**/*.{test,spec}.{ts,tsx}',
+    ],
   },
 })

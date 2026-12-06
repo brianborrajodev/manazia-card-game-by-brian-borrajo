@@ -14,7 +14,8 @@
 - Los mazos de invitado se guardan temporalmente en `sessionStorage` con `GUEST_DECKS_STORAGE_KEY`; no los presentes como almacenamiento permanente.
 - Conserva la separación existente entre páginas, lógica de partida, estilos e ilustraciones. Usa `getCardArtwork` para resolver ilustraciones de cartas en vez de construir rutas de imagen en cada vista.
 - Los estilos están repartidos entre CSS de página y clases Tailwind. Sigue el patrón local del archivo que estés modificando y evita migraciones de estilo no relacionadas con la tarea.
-- No edites `dist/` como fuente: se genera con Vite. Mantén las ilustraciones y referencias de diseño en sus directorios de `src/front/assets/` y `docs/design/`.
+- No edites `dist/` como fuente: se genera con Vite. Mantén los fondos de la aplicación en `src/front/assets/images/backgrounds/`; `docs/design/` se reserva para el SVG de diseño de Figma.
+- Ubica pruebas de interfaz y lógica cliente en `src/front/tests/`; las pruebas de servidor/backend van en `src/back/tests/`. Vitest descubre suites en ambas ubicaciones. No inventes pruebas de backend hasta que exista código de backend que probar.
 
 ## Validación
 
