@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useState } from 'react'
+import { useEffect, useReducer, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { getCardArtwork } from '../components/cardArtwork'
 import type { AIDifficulty } from './App'
@@ -52,6 +52,7 @@ type SelectionState = {
   guestSlotIndex?: number
   guestDifficulty?: AIDifficulty
   pvpDeckBuilderOnly?: boolean
+  pvpEditPlayerIndex?: 0 | 1
   quickStartAI?: boolean
 }
 type Action =
@@ -140,13 +141,14 @@ function makePlayer(name: string, playerIndex: number, matchId: string): Player 
   return { name, hand: [], deck: collection }
 }
 
-function createInitialState({ names, aiDifficulty, playerDeck, playerDecks, guestDeckOnly, pvpDeckBuilderOnly, quickStartAI, initialDeck, guestReturnTo, guestBackTo, guestSlotIndex, guestDifficulty }: {
+function createInitialState({ names, aiDifficulty, playerDeck, playerDecks, guestDeckOnly, pvpDeckBuilderOnly, pvpEditPlayerIndex, quickStartAI, initialDeck, guestReturnTo, guestBackTo, guestSlotIndex, guestDifficulty }: {
   names: [string, string]
   aiDifficulty?: AIDifficulty
   playerDeck?: InitialCard[]
   playerDecks?: [InitialCard[], InitialCard[]]
   guestDeckOnly?: boolean
   pvpDeckBuilderOnly?: boolean
+  pvpEditPlayerIndex?: 0 | 1
   quickStartAI?: boolean
   initialDeck?: InitialCard[]
   guestReturnTo?: string
@@ -156,6 +158,17 @@ function createInitialState({ names, aiDifficulty, playerDeck, playerDecks, gues
 }): SelectionState {
   const matchId = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
   const players: [Player, Player] = [makePlayer(names[0], 0, matchId), makePlayer(names[1], 1, matchId)]
+  if (pvpDeckBuilderOnly && pvpEditPlayerIndex !== undefined && playerDecks?.[0]?.length === 10 && playerDecks[1]?.length === 10) {
+    const selectedKinds = playerDecks[pvpEditPlayerIndex].map((card) => card.kind)
+    const otherIndex: 0 | 1 = pvpEditPlayerIndex === 0 ? 1 : 0
+    players[otherIndex] = { ...players[otherIndex], deck: shuffle([...playerDecks[otherIndex]]) }
+    return {
+      players, currentPlayer: pvpEditPlayerIndex, phase: 'deck-selection', timer: 30,
+      selectedCardId: null,
+      selectedDeckIds: players[pvpEditPlayerIndex].deck.filter((card) => selectedKinds.includes(card.kind)).map((card) => card.id).slice(0, 10),
+      pvpDeckBuilderOnly, pvpEditPlayerIndex,
+    }
+  }
   if (playerDecks?.[0]?.length === 10 && playerDecks[1]?.length === 10) {
     for (const index of [0, 1] as const) {
       players[index].deck = shuffle([...playerDecks[index]])
@@ -211,6 +224,9 @@ function confirmDeck(state: SelectionState): SelectionState {
     return { ...state, players, phase: 'complete', selectedDeckIds: [], selectedCardId: null }
   }
   if (state.pvpDeckBuilderOnly) {
+    if (state.pvpEditPlayerIndex !== undefined) {
+      return { ...state, players, phase: 'complete', selectedDeckIds: [], selectedCardId: null }
+    }
     return state.currentPlayer === 0
       ? { ...state, players, currentPlayer: 1, phase: 'deck-handoff', selectedDeckIds: [], selectedCardId: null }
       : { ...state, players, phase: 'complete', selectedDeckIds: [], selectedCardId: null }
@@ -296,13 +312,14 @@ function CardView({ card, selected, onSelect, deckMode = false }: { card: Card; 
   )
 }
 
-export function InitialSelectionPage({ playerNames, aiDifficulty, playerDeck, playerDecks, guestDeckOnly, pvpDeckBuilderOnly, quickStartAI, initialDeck, guestReturnTo, guestBackTo, guestSlotIndex, guestDifficulty }: {
+export function InitialSelectionPage({ playerNames, aiDifficulty, playerDeck, playerDecks, guestDeckOnly, pvpDeckBuilderOnly, pvpEditPlayerIndex, quickStartAI, initialDeck, guestReturnTo, guestBackTo, guestSlotIndex, guestDifficulty }: {
   playerNames: [string, string]
   aiDifficulty?: AIDifficulty
   playerDeck?: InitialCard[]
   playerDecks?: [InitialCard[], InitialCard[]]
   guestDeckOnly?: boolean
   pvpDeckBuilderOnly?: boolean
+  pvpEditPlayerIndex?: 0 | 1
   quickStartAI?: boolean
   initialDeck?: InitialCard[]
   guestReturnTo?: string
@@ -310,16 +327,45 @@ export function InitialSelectionPage({ playerNames, aiDifficulty, playerDeck, pl
   guestSlotIndex?: number
   guestDifficulty?: AIDifficulty
 }) {
-  const [state, dispatch] = useReducer(reducer, { names: playerNames, aiDifficulty, playerDeck, playerDecks, guestDeckOnly, pvpDeckBuilderOnly, quickStartAI, initialDeck, guestReturnTo, guestBackTo, guestSlotIndex, guestDifficulty }, createInitialState)
+  const [state, dispatch] = useReducer(reducer, { names: playerNames, aiDifficulty, playerDeck, playerDecks, guestDeckOnly, pvpDeckBuilderOnly, pvpEditPlayerIndex, quickStartAI, initialDeck, guestReturnTo, guestBackTo, guestSlotIndex, guestDifficulty }, createInitialState)
   const [collectionSort, setCollectionSort] = useState<'asc' | 'desc'>('asc')
   const [collectionSearch, setCollectionSearch] = useState('')
   const navigate = useNavigate()
+  const hasNavigatedToAIDeckConfirmation = useRef(false)
+  const hasNavigatedToLocalDeckConfirmation = useRef(false)
 
   useEffect(() => {
     if (state.phase !== 'selection') return
     const interval = window.setInterval(() => dispatch({ type: 'TICK' }), 1000)
     return () => window.clearInterval(interval)
   }, [state.phase])
+
+  useEffect(() => {
+    if (hasNavigatedToLocalDeckConfirmation.current || state.phase !== 'complete' || !state.pvpDeckBuilderOnly) return
+    hasNavigatedToLocalDeckConfirmation.current = true
+    navigate('/local/pvp/deck-confirmed', {
+      state: {
+        playerNames: [state.players[0].name, state.players[1].name],
+        playerDecks: [state.players[0].deck, state.players[1].deck],
+      },
+    })
+  }, [navigate, state.phase, state.players, state.pvpDeckBuilderOnly])
+
+  useEffect(() => {
+    if (hasNavigatedToAIDeckConfirmation.current || state.phase !== 'complete' || !state.guestDeckOnly || state.guestReturnTo !== '/local/ai/deck-confirmed' || !state.aiDifficulty) return
+    hasNavigatedToAIDeckConfirmation.current = true
+    const deck = state.players[0].deck
+    try {
+      const decks = JSON.parse(sessionStorage.getItem(GUEST_DECKS_STORAGE_KEY) ?? '[]') as Array<InitialCard[] | null>
+      decks[state.guestSlotIndex ?? 0] = deck
+      sessionStorage.setItem(GUEST_DECKS_STORAGE_KEY, JSON.stringify(decks))
+    } catch {
+      const decks: Array<InitialCard[] | null> = []
+      decks[state.guestSlotIndex ?? 0] = deck
+      sessionStorage.setItem(GUEST_DECKS_STORAGE_KEY, JSON.stringify(decks))
+    }
+    navigate('/local/ai/deck-confirmed', { state: { difficulty: state.aiDifficulty, playerDeck: deck } })
+  }, [navigate, state.aiDifficulty, state.guestDeckOnly, state.guestReturnTo, state.guestSlotIndex, state.phase, state.players])
 
   useEffect(() => {
     if (!state.quickStartAI || state.phase !== 'complete' || !state.aiDifficulty) return
@@ -334,17 +380,19 @@ export function InitialSelectionPage({ playerNames, aiDifficulty, playerDeck, pl
       : right.mana - left.mana || left.name.localeCompare(right.name, 'es'))
   const showOnlyCurrentPlayer = !state.aiDifficulty && ['selection', 'handoff', 'mulligan-handoff'].includes(state.phase)
   const usesGlobalNavbar = guestDeckOnly || pvpDeckBuilderOnly
+  const isLocalSelection = !usesGlobalNavbar
+  const showExitButton = state.phase === 'selection' || (!state.aiDifficulty && ['handoff', 'mulligan-handoff', 'complete'].includes(state.phase))
   function goBack() {
-    navigate(guestDeckOnly ? state.guestBackTo ?? '/lobby' : pvpDeckBuilderOnly ? '/local/setup' : aiDifficulty ? '/ai/setup' : '/local/setup')
+    navigate(guestDeckOnly ? state.guestBackTo ?? '/lobby' : pvpDeckBuilderOnly ? '/local/setup' : aiDifficulty ? '/ai/difficulty' : '/local/setup')
   }
   return (
-    <main className={`opening-screen${usesGlobalNavbar ? ' has-global-navbar' : ''} box-border min-h-svh px-8 pb-12 text-[#f2e8d2] max-[680px]:px-4 max-[680px]:pb-8`}>
+    <main className={`opening-screen${usesGlobalNavbar ? ' has-global-navbar' : ''}${isLocalSelection ? ' local-selection-screen' : ''} box-border min-h-svh px-8 pb-12 text-[#f2e8d2] max-[680px]:px-4 max-[680px]:pb-8`}>
       {!usesGlobalNavbar && <header className="opening-header mx-auto grid h-[76px] w-full max-w-[1320px] grid-cols-[1fr_auto_1fr] items-center">
         <button
           type="button"
-          onClick={() => state.phase === 'selection' ? navigate('/lobby', { replace: true }) : goBack()}
-          className={`opening-back opening-back-button${state.phase === 'selection' ? ' opening-exit-button' : ''}`}
-        >{state.phase === 'selection' ? <><span aria-hidden="true">×</span> Salir de la partida</> : <>← {guestDeckOnly ? 'Volver' : pvpDeckBuilderOnly ? 'Volver a nombres' : 'Volver a modos'}</>}</button>
+          onClick={() => showExitButton ? navigate('/lobby', { replace: true }) : goBack()}
+          className={`opening-back opening-back-button${showExitButton ? ' opening-exit-button' : ''}`}
+        >{showExitButton ? <><span aria-hidden="true">×</span> Salir de la partida</> : <>← {guestDeckOnly ? 'Volver' : pvpDeckBuilderOnly ? 'Volver a nombres' : 'Volver a modos'}</>}</button>
         <Link to="/" className="opening-brand">MANAZIA</Link>
         <span className="opening-phase-label">{pvpDeckBuilderOnly ? 'JUGADOR VS JUGADOR' : guestDeckOnly ? state.aiDifficulty ? 'JUGADOR VS IA' : 'MAZO INICIAL DE INVITADO' : aiDifficulty ? `JUGADOR VS IA · ${aiDifficulty.toUpperCase()}` : 'JUGADOR VS JUGADOR · LOCAL'}</span>
       </header>}
@@ -477,7 +525,11 @@ export function InitialSelectionPage({ playerNames, aiDifficulty, playerDeck, pl
           {guestDeckOnly ? <>
             <p className="opening-eyebrow">Mazo inicial creado</p>
             <h1>Tu mazo está listo</h1>
-            <p className="opening-instructions">Continúa, observa tu mano inicial y modifica una de las cartas.</p>
+            <p className="opening-instructions">
+              {state.guestReturnTo === '/lobby'
+                ? 'Continúa, selecciona uno de los modos y a luchar!'
+                : 'Continúa, observa tu mano inicial y modifica una de las cartas.'}
+            </p>
             <button className="opening-confirm opening-return" type="button" onClick={() => {
               const deck = state.players[0].deck
               try {
@@ -489,20 +541,9 @@ export function InitialSelectionPage({ playerNames, aiDifficulty, playerDeck, pl
                 decks[state.guestSlotIndex ?? 0] = deck
                 sessionStorage.setItem(GUEST_DECKS_STORAGE_KEY, JSON.stringify(decks))
               }
-              if (state.aiDifficulty && state.guestReturnTo === '/ai/setup') {
-                navigate('/local/selection', { state: {
-                  playerNames: ['Invitado', `IA · ${state.aiDifficulty}`],
-                  playerDeck: deck,
-                  aiDifficulty: state.aiDifficulty,
-                  quickStartAI: true,
-                } })
-                return
-              }
               const destination = state.guestReturnTo ?? '/lobby'
               const isModeSetup = destination === '/ai/difficulty' || destination === '/local/setup'
-              const nextState = destination === '/ai/setup'
-                ? { difficulty: state.aiDifficulty, playerDeck: deck }
-                : isModeSetup ? { playerDeck: deck } : undefined
+              const nextState = isModeSetup ? { playerDeck: deck } : undefined
               navigate(destination, nextState ? { state: nextState } : undefined)
             }}>Continuar</button>
           </> : pvpDeckBuilderOnly ? <>

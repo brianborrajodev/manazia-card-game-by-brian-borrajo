@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import welcomeArtwork from '../assets/images/backgrounds/manazia-login-page.jpg'
 import welcomeBackgroundVideo from '../assets/images/backgrounds/manazia-login-page.mp4'
 import modeSelectorBackground from '../assets/images/backgrounds/mode-selector-bg.jpg'
@@ -12,6 +12,7 @@ import { InitialSelectionPage } from './InitialSelectionPage'
 import { GUEST_DECKS_STORAGE_KEY } from './InitialSelectionPage'
 import type { InitialCard, InitialPlayer } from './InitialSelectionPage'
 import { LocalDuelPage } from './LocalDuelPage'
+import { AppRoutes } from '../routes'
 import '../styles/App.css'
 
 function WelcomePage() {
@@ -238,44 +239,18 @@ function LocalSetupPage() {
   )
 }
 
-function AISetupPage() {
-  const navigate = useNavigate()
-  const location = useLocation()
-  const setupState = location.state as { difficulty?: AIDifficulty; playerDeck?: InitialCard[] } | null
-  const difficulty = setupState?.difficulty
-  const [playerName, setPlayerName] = useState('Jugador')
-  if (!difficulty) return <Navigate to="/ai/difficulty" replace />
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    navigate('/local/selection', { state: { playerNames: [playerName.trim() || 'Jugador', `IA · ${difficulty}`], aiDifficulty: difficulty, playerDeck: setupState?.playerDeck } })
-  }
-  return (
-    <main className="setup-screen relative box-border grid min-h-svh place-items-center bg-cover bg-center py-6" style={{ backgroundImage: `url(${aiSetupBackground})` }}>
-      <div className="setup-shade" />
-      <section className="setup-card">
-        <BackButton className="lobby-back setup-back" fallback="/ai/difficulty" label="← Volver al mazo" />
-        <p className="eyebrow">Jugador vs IA · {difficulty}</p>
-        <h1>Prepara tu duelo</h1>
-        <p className="intro">Elige tu nombre y construye tu mazo. La IA preparará el suyo automáticamente.</p>
-        <form className="player-form" onSubmit={handleSubmit}>
-          <label htmlFor="ai-player">Tu nombre</label>
-          <input id="ai-player" value={playerName} onChange={(event) => setPlayerName(event.target.value)} maxLength={24} required />
-          <button className="action-button action-primary" type="submit">Elegir mazo</button>
-        </form>
-      </section>
-    </main>
-  )
-}
-
 function App() {
   const location = useLocation()
   const navbarRoutes: Record<string, { backTo: string; backLabel: string; fixed?: boolean }> = {
     '/guest': { backTo: '/', backLabel: '← Volver' },
     '/lobby': { backTo: '/guest', backLabel: '← Volver' },
-    '/ai/difficulty': { backTo: '/lobby', backLabel: '← Volver al menú' },
+    '/ai/difficulty': { backTo: '/lobby', backLabel: '← Volver a modos' },
     '/local/setup': { backTo: '/lobby', backLabel: '← Volver a modos' },
     '/local/deck-builder': { backTo: '/local/setup', backLabel: '← Volver a nombres', fixed: false },
     '/local/ai/deck-builder': { backTo: '/ai/difficulty', backLabel: '← Volver a dificultad', fixed: false },
+    '/local/ai/deck-confirmed': { backTo: '/local/ai/deck-builder', backLabel: '← Volver al mazo' },
+    '/local/pvp/deck-confirmed': { backTo: '/local/deck-builder', backLabel: '← Volver a los mazos' },
+    '/local/pvp/deck-edit': { backTo: '/local/pvp/deck-confirmed', backLabel: '← Volver a la confirmación', fixed: false },
   }
   const navbar = location.pathname === '/guest/deck-builder'
     ? { backTo: (location.state as { guestBackTo?: string } | null)?.guestBackTo ?? '/guest', backLabel: '← Volver', fixed: false }
@@ -284,22 +259,23 @@ function App() {
   return (
     <>
       {navbar && <SiteNavbar backTo={navbar.backTo} backLabel={navbar.backLabel} fixed={navbar.fixed !== false} />}
-      <Routes>
-        <Route path="/" element={<WelcomePage />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/guest" element={<GuestPage />} />
-        <Route path="/guest/deck-builder" element={<GuestDeckBuilderRoute />} />
-        <Route path="/local/:mode/deck-builder" element={<ModeDeckBuilderRoute />} />
-        <Route path="/lobby" element={<LobbyPage />} />
-        <Route path="/decks/:mode" element={<DeckCollectionPage />} />
-        <Route path="/ai/difficulty" element={<AIDifficultyPage />} />
-        <Route path="/ai/setup" element={<AISetupPage />} />
-        <Route path="/local/setup" element={<LocalSetupPage />} />
-        <Route path="/local/deck-builder" element={<PvPDeckBuilderRoute />} />
-        <Route path="/local/selection" element={<InitialSelectionRoute />} />
-        <Route path="/local/game" element={<LocalDuelRoute />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      <AppRoutes pages={{
+        welcome: <WelcomePage />,
+        login: <LoginPage />,
+        guest: <GuestPage />,
+        guestDeckBuilder: <GuestDeckBuilderRoute />,
+        modeDeckBuilder: <ModeDeckBuilderRoute />,
+        lobby: <LobbyPage />,
+        deckCollection: <DeckCollectionPage />,
+        aiDifficulty: <AIDifficultyPage />,
+        aiDeckConfirmed: <AIDeckConfirmationRoute />,
+        localDeckConfirmed: <LocalDeckConfirmationRoute />,
+        localDeckEdit: <LocalDeckEditRoute />,
+        localSetup: <LocalSetupPage />,
+        localDeckBuilder: <PvPDeckBuilderRoute />,
+        localSelection: <InitialSelectionRoute />,
+        localGame: <LocalDuelRoute />,
+      }} />
     </>
   )
 }
@@ -351,9 +327,101 @@ function ModeDeckBuilderRoute() {
     guestDeckOnly
     initialDeck={initialDeck}
     guestSlotIndex={slotIndex >= 0 ? slotIndex : 0}
-    guestReturnTo={mode === 'ai' ? '/ai/setup' : '/local/setup'}
+    guestReturnTo={mode === 'ai' ? '/local/ai/deck-confirmed' : '/local/setup'}
     guestBackTo={mode === 'ai' ? '/ai/difficulty' : '/lobby'}
     guestDifficulty={difficulty}
+  />
+}
+
+function AIDeckConfirmationRoute() {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const state = location.state as { difficulty?: AIDifficulty; playerDeck?: InitialCard[] } | null
+  if (!state?.difficulty || !state.playerDeck?.length) return <Navigate to="/ai/difficulty" replace />
+
+  return (
+    <main className="opening-screen has-global-navbar box-border min-h-svh px-8 pb-12 text-[#f2e8d2] max-[680px]:px-4 max-[680px]:pb-8">
+      <section className="opening-content deck-confirmation-page">
+        <p className="opening-eyebrow">Mazo confirmado · modo vs IA</p>
+        <h1>Tu mazo está listo</h1>
+        <p className="opening-instructions">Tu mazo de 10 cartas está preparado para enfrentarte a la IA en dificultad {state.difficulty}.</p>
+        <button
+          className="opening-confirm ai-deck-confirmation-button"
+          type="button"
+          onClick={() => navigate('/local/selection', { state: {
+            playerNames: ['Jugador', `IA · ${state.difficulty}`],
+            aiDifficulty: state.difficulty,
+            playerDeck: state.playerDeck,
+          } })}
+        >Empezar partida</button>
+      </section>
+    </main>
+  )
+}
+
+function LocalDeckConfirmationRoute() {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const state = location.state as { playerNames?: [string, string]; playerDecks?: [InitialCard[], InitialCard[]] } | null
+  if (!state?.playerNames?.[0] || !state.playerNames[1] || !state.playerDecks?.[0]?.length || !state.playerDecks[1]?.length) {
+    return <Navigate to="/local/setup" replace />
+  }
+  const playerNames = state.playerNames
+  const playerDecks = state.playerDecks
+  function renderDeckPanel(playerIndex: 0 | 1) {
+    const deck = playerDecks[playerIndex]
+    return (
+      <section className="pvp-confirmed-deck" key={`deck-${playerIndex}`}>
+        <div className="pvp-confirmed-deck-heading">
+          <h2>{playerNames[playerIndex]}</h2>
+          <button
+            className="action-button action-secondary"
+            type="button"
+            onClick={() => navigate('/local/pvp/deck-edit', { state: { playerNames, playerDecks, playerIndex } })}
+          >Editar mazo</button>
+        </div>
+        <ol>
+          {deck.map((card) => <li key={card.id}><span>{card.name}</span><b>{card.mana} maná</b></li>)}
+        </ol>
+      </section>
+    )
+  }
+
+  return (
+    <main className="opening-screen has-global-navbar box-border min-h-svh px-8 pb-12 text-[#f2e8d2] max-[680px]:px-4 max-[680px]:pb-8">
+      <div className="pvp-deck-confirmation-layout">
+        {renderDeckPanel(0)}
+        <section className="opening-content deck-confirmation-page">
+          <p className="opening-eyebrow">Mazos confirmados · jugador vs jugador</p>
+          <h1>El duelo está listo</h1>
+          <p className="opening-instructions">Revisen los mazos de ambos jugadores. Pueden editar cualquiera antes de empezar.</p>
+          <button
+            className="opening-confirm ai-deck-confirmation-button"
+            type="button"
+            onClick={() => navigate('/local/selection', { state: { playerNames, playerDecks } })}
+          >Empezar partida</button>
+        </section>
+        {renderDeckPanel(1)}
+      </div>
+    </main>
+  )
+}
+
+function LocalDeckEditRoute() {
+  const location = useLocation()
+  const state = location.state as {
+    playerNames?: [string, string]
+    playerDecks?: [InitialCard[], InitialCard[]]
+    playerIndex?: 0 | 1
+  } | null
+  if (!state?.playerNames?.[0] || !state.playerNames[1] || !state.playerDecks?.[0]?.length || !state.playerDecks[1]?.length || state.playerIndex === undefined) {
+    return <Navigate to="/local/setup" replace />
+  }
+  return <InitialSelectionPage
+    playerNames={state.playerNames}
+    pvpDeckBuilderOnly
+    pvpEditPlayerIndex={state.playerIndex}
+    playerDecks={state.playerDecks}
   />
 }
 
