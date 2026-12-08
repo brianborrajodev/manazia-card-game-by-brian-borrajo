@@ -381,7 +381,7 @@ export function InitialSelectionPage({ playerNames, aiDifficulty, playerDeck, pl
   const showOnlyCurrentPlayer = !state.aiDifficulty && ['selection', 'handoff', 'mulligan-handoff'].includes(state.phase)
   const usesGlobalNavbar = guestDeckOnly || pvpDeckBuilderOnly
   const isLocalSelection = !usesGlobalNavbar
-  const showExitButton = state.phase === 'selection' || (!state.aiDifficulty && ['handoff', 'mulligan-handoff', 'complete'].includes(state.phase))
+  const showExitButton = state.phase === 'selection' || state.phase === 'complete' || (!state.aiDifficulty && ['handoff', 'mulligan-handoff'].includes(state.phase))
   function goBack() {
     navigate(guestDeckOnly ? state.guestBackTo ?? '/lobby' : pvpDeckBuilderOnly ? '/local/setup' : aiDifficulty ? '/ai/difficulty' : '/local/setup')
   }
