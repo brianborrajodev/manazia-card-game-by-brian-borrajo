@@ -2,6 +2,7 @@ import { useContext } from 'react'
 import { useLocation } from 'react-router-dom'
 import { SiteNavbar } from './components/SiteNavbar'
 import { DeckBuilderNavbar } from './components/DeckBuilderNavbar'
+import { DeveloperTestFieldRoute } from './components/DeveloperTestFieldRoute'
 import { NavbarProfileContext } from './components/NavbarProfileContext'
 import { NavbarProfileProvider } from './components/NavbarProfileProvider'
 import { AppRoutes } from './routes'
@@ -73,6 +74,7 @@ export default function App() {
         localDeckBuilder: <PvPDeckBuilderRoute />,
         localSelection: <InitialSelectionRoute />,
         localGame: <LocalDuelRoute />,
+        developerTestField: <DeveloperTestFieldRoute />,
       }} />
       </>
     </NavbarProfileProvider>

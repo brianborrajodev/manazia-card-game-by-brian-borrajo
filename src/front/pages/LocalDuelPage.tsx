@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useReducer, useRef, useState } from 'react'
 import type { CSSProperties, DragEvent, PointerEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { createDeveloperTestCardCollection } from './InitialSelectionPage'
 import type { InitialCard, InitialPlayer } from './InitialSelectionPage'
 import type { AIDifficulty } from '../types/AIDifficulty'
 import { getCardArtwork } from '../utils/cardArtwork'
@@ -34,11 +35,14 @@ type DuelState = {
   capacityWarningToken: number
   deathHistory: DeathRecord[]
   aiDifficulty?: AIDifficulty
+  developerMode: boolean
 }
 
 type Action =
   | { type: 'TICK' }
   | { type: 'PLAY_CARD'; cardId: string; boardIndex?: number }
+  | { type: 'ADD_TEST_CARD'; playerIndex: 0 | 1; card: InitialCard; instanceId: string }
+  | { type: 'CLEAR_TEST_BOARD' }
   | { type: 'SELECT_ATTACKER'; unitId: string; from: Point }
   | { type: 'CHOOSE_TARGET'; targetId: string | null; to: Point; luckRoll: number }
   | { type: 'YUNO_TARGET'; targetId: string; effect: 'damage' | 'magna' | 'finral' }
@@ -167,7 +171,7 @@ function nextTurn(state: DuelState, players: [DuelPlayer, DuelPlayer]): DuelStat
   }
 }
 
-function createState({ initialPlayers, aiDifficulty }: { initialPlayers: [InitialPlayer, InitialPlayer]; aiDifficulty?: AIDifficulty }): DuelState {
+function createState({ initialPlayers, aiDifficulty, developerMode = false }: { initialPlayers: [InitialPlayer, InitialPlayer]; aiDifficulty?: AIDifficulty; developerMode?: boolean }): DuelState {
   const makePlayer = (player: InitialPlayer): DuelPlayer => {
     const originalCards = [...player.deck, ...player.hand]
     const cards = Array.from({ length: 3 }, (_, copyIndex) => originalCards.map((card) => ({
@@ -190,10 +194,11 @@ function createState({ initialPlayers, aiDifficulty }: { initialPlayers: [Initia
     players: started, phase: 'turn', currentPlayer: first, turn: 1, timer: 60,
     attacks: [], resolutionIndex: 0, selectedAttackerId: null, selectedFrom: null,
     pendingYuno: false, pendingYunoUnitId: null, winner: null,
-    message: `Empieza ${started[first].name}, elegido al azar.`,
+    message: developerMode ? 'Campo de pruebas: añade cualquier carta gratis al lado superior o inferior.' : `Empieza ${started[first].name}, elegido al azar.`,
     capacityWarningToken: 0,
     deathHistory: [],
     aiDifficulty,
+    developerMode,
   }
 }
 
@@ -694,6 +699,32 @@ function reduceDuel(state: DuelState, action: Action): DuelState {
 }
 
 function reducer(state: DuelState, action: Action): DuelState {
+  if (action.type === 'CLEAR_TEST_BOARD' && state.developerMode) {
+    const players: [DuelPlayer, DuelPlayer] = [
+      { ...state.players[0], board: [] },
+      { ...state.players[1], board: [] },
+    ]
+    return { ...state, players, selectedAttackerId: null, selectedFrom: null, pendingYuno: false, pendingYunoUnitId: null, message: 'Se limpió el tablero de ambos jugadores.' }
+  }
+  if (action.type === 'ADD_TEST_CARD' && state.developerMode && state.phase !== 'finished') {
+    const player = state.players[action.playerIndex]
+    if (player.board.length >= MAX_BOARD_UNITS) return { ...state, message: 'El campo admite un máximo de 6 cartas por jugador.' }
+    const players = [...state.players] as [DuelPlayer, DuelPlayer]
+    const board = [...player.board, {
+      ...action.card,
+      id: action.instanceId,
+      currentHealth: action.card.health,
+      summoningSick: false,
+      attackedThisTurn: false,
+      attacksUsed: 0,
+      maxAttacksPerTurn: action.card.kind === 'jack' ? 2 : 1,
+      jackBonusAvailable: false,
+      langrisBoostTurns: action.card.kind === 'langris' ? 3 : undefined,
+      immuneTurns: action.card.kind === 'zagred' ? 1 : 0,
+    }]
+    players[action.playerIndex] = { ...player, board }
+    return { ...state, players, message: `${action.card.name} añadido al campo de ${player.name} sin coste.` }
+  }
   const next = reduceDuel(state, action)
   if (next === state) return state
 
@@ -733,9 +764,11 @@ function toViewportPoint(point: Point): Point {
   return { x: point.x - window.scrollX, y: point.y - window.scrollY }
 }
 
-export function LocalDuelPage({ initialPlayers, aiDifficulty }: { initialPlayers: [InitialPlayer, InitialPlayer]; aiDifficulty?: AIDifficulty }) {
+export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = false }: { initialPlayers: [InitialPlayer, InitialPlayer]; aiDifficulty?: AIDifficulty; developerMode?: boolean }) {
   const navigate = useNavigate()
-  const [state, dispatch] = useReducer(reducer, { initialPlayers, aiDifficulty }, createState)
+  const [state, dispatch] = useReducer(reducer, { initialPlayers, aiDifficulty, developerMode }, createState)
+  const [testCardPickerOpen, setTestCardPickerOpen] = useState(false)
+  const [testCardSearch, setTestCardSearch] = useState('')
   const [pointer, setPointer] = useState<Point>({ x: 0, y: 0 })
   const [aimTargetValid, setAimTargetValid] = useState(false)
   const [, refreshViewport] = useState(0)
@@ -775,6 +808,9 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty }: { initialPlayers
   const draggedCard = active.hand.find((card) => card.id === draggingCardId)
   const currentOrder = state.phase === 'resolving' ? state.attacks[state.resolutionIndex] : null
   const aimingUnitId = state.selectedAttackerId ?? (state.pendingYuno ? state.pendingYunoUnitId : null)
+  const developerTestCards = developerMode
+    ? createDeveloperTestCardCollection().filter((card) => card.name.toLocaleLowerCase().includes(testCardSearch.trim().toLocaleLowerCase()))
+    : []
   const showCapacityWarning = state.capacityWarningToken > dismissedCapacityWarning
 
   useEffect(() => {
@@ -824,10 +860,10 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty }: { initialPlayers
   }, [currentOrder, state.phase])
 
   useEffect(() => {
-    if (state.phase === 'finished') return
+    if (state.phase === 'finished' || developerMode) return
     const interval = window.setInterval(() => dispatch({ type: 'TICK' }), 1000)
     return () => window.clearInterval(interval)
-  }, [state.phase])
+  }, [developerMode, state.phase])
 
   useEffect(() => {
     if (!aiDifficulty || state.phase !== 'turn' || state.currentPlayer !== 1) return
@@ -1136,7 +1172,7 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty }: { initialPlayers
 
       <InGameNavbar
         variant="duel"
-        profileName={!state.aiDifficulty ? state.players[state.currentPlayer].name : undefined}
+        profileName={developerMode ? 'Invitado' : !state.aiDifficulty ? state.players[state.currentPlayer].name : undefined}
         onExit={() => navigate('/lobby', { replace: true })}
       />
 
@@ -1261,7 +1297,13 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty }: { initialPlayers
       </section>
 
       <div className="duel-turn-badge">Turno {state.turn} · {active.name} juega</div>
-      <div className="duel-card-hand-panel">
+      <div className={`duel-card-hand-panel${developerMode ? ' developer-test-panel' : ''}`}>
+        {developerMode ? (
+          <div className="developer-test-actions">
+            <button className="developer-test-open" type="button" onClick={() => setTestCardPickerOpen(true)}>＋ Añadir carta al campo</button>
+            <button className="developer-test-clear" type="button" onClick={() => dispatch({ type: 'CLEAR_TEST_BOARD' })}>Limpiar tablero entero</button>
+          </div>
+        ) : <>
         <div className="duel-hand-counter">Mano {active.hand.length}/9</div>
         <div className="duel-hand">
           {aiDifficulty && state.currentPlayer === 1
@@ -1294,7 +1336,33 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty }: { initialPlayers
             </button>
           ))}
         </div>
+        </>}
       </div>
+
+      {developerMode && testCardPickerOpen && (
+        <div className="developer-card-picker-backdrop" onClick={() => setTestCardPickerOpen(false)}>
+          <section className="developer-card-picker" role="dialog" aria-modal="true" aria-label="Añadir cartas al campo de pruebas" onClick={(event) => event.stopPropagation()}>
+            <header>
+              <div><p>CAMPO DE PRUEBAS</p><h2>Añadir carta sin coste</h2></div>
+              <button type="button" aria-label="Cerrar colección" onClick={() => setTestCardPickerOpen(false)}>×</button>
+            </header>
+            <label className="developer-card-search">Buscar carta
+              <input type="search" value={testCardSearch} onChange={(event) => setTestCardSearch(event.target.value)} placeholder="Nombre de carta..." />
+            </label>
+            <div className="developer-card-picker-list">
+              {developerTestCards.map((card) => (
+                <article className="developer-test-card-option" key={card.id}>
+                  <img src={getCardArtwork(card.kind)} alt="" />
+                  <div className="developer-test-card-copy"><strong>{card.name}</strong><small>{card.mana} maná · {card.attack} ATQ · {card.health} VIDA</small></div>
+                  <button type="button" onClick={() => dispatch({ type: 'ADD_TEST_CARD', playerIndex: 1, card, instanceId: `test-upper-${Date.now()}-${Math.random().toString(36).slice(2)}` })}>Arriba</button>
+                  <button type="button" onClick={() => dispatch({ type: 'ADD_TEST_CARD', playerIndex: 0, card, instanceId: `test-lower-${Date.now()}-${Math.random().toString(36).slice(2)}` })}>Abajo</button>
+                </article>
+              ))}
+              {!developerTestCards.length && <p className="developer-card-empty">No hay cartas con ese nombre.</p>}
+            </div>
+          </section>
+        </div>
+      )}
 
       {previewCard && (
         <div className="duel-card-preview-backdrop" onClick={() => setPreviewCard(null)}>
