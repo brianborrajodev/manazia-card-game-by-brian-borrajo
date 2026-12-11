@@ -1,0 +1,82 @@
+import { useContext } from 'react'
+import { useLocation } from 'react-router-dom'
+import { SiteNavbar } from './components/SiteNavbar'
+import { DeckBuilderNavbar } from './components/DeckBuilderNavbar'
+import { NavbarProfileContext } from './components/NavbarProfileContext'
+import { NavbarProfileProvider } from './components/NavbarProfileProvider'
+import { AppRoutes } from './routes'
+import type { AIDifficulty } from './types/AIDifficulty'
+import { AIDeckConfirmationPage } from './pages/AIDeckConfirmationPage'
+import { AIDifficultyPage } from './pages/AIDifficultyPage'
+import { DeckCollectionPage } from './pages/DeckCollectionPage'
+import { GuestDeckBuilderRoute } from './components/GuestDeckBuilderRoute'
+import { GuestPage } from './pages/GuestPage'
+import { InitialSelectionRoute } from './components/InitialSelectionRoute'
+import { LocalDeckConfirmationPage } from './pages/LocalDeckConfirmationPage'
+import { LocalDeckEditPage } from './pages/LocalDeckEditPage'
+import { LocalDuelRoute } from './components/LocalDuelRoute'
+import { LocalSetupPage } from './pages/LocalSetupPage'
+import { LobbyPage } from './pages/LobbyPage'
+import { LoginPage } from './pages/LoginPage'
+import { ModeDeckBuilderRoute } from './components/ModeDeckBuilderRoute'
+import { PvPDeckBuilderRoute } from './components/PvPDeckBuilderRoute'
+import { WelcomePage } from './pages/WelcomePage'
+import './styles/App.css'
+
+type NavbarRoute = { backTo: string; backLabel: string; fixed?: boolean }
+
+function AppNavbar({ navbar }: { navbar?: NavbarRoute }) {
+  const { name } = useContext(NavbarProfileContext)
+  if (!navbar) return null
+  return navbar.fixed === false
+    ? <DeckBuilderNavbar backTo={navbar.backTo} backLabel={navbar.backLabel} profileName={name} />
+    : <SiteNavbar backTo={navbar.backTo} backLabel={navbar.backLabel} profileName={name} />
+}
+
+export default function App() {
+  const location = useLocation()
+  const navbarRoutes: Record<string, NavbarRoute> = {
+    '/guest': { backTo: '/', backLabel: '← Volver' },
+    '/lobby': { backTo: '/guest', backLabel: '← Volver' },
+    '/ai/difficulty': { backTo: '/lobby', backLabel: '← Volver a modos' },
+    '/local/setup': { backTo: '/lobby', backLabel: '← Volver a modos' },
+    '/local/deck-builder': { backTo: '/local/setup', backLabel: '← Volver a nombres', fixed: false },
+    '/local/ai/deck-builder': { backTo: '/ai/difficulty', backLabel: '← Volver a dificultad', fixed: false },
+    '/local/ai/deck-confirmed': { backTo: '/local/ai/deck-builder', backLabel: '← Volver al mazo' },
+    '/local/pvp/deck-confirmed': { backTo: '/local/deck-builder', backLabel: '← Volver a los mazos' },
+    '/local/pvp/deck-edit': { backTo: '/local/pvp/deck-confirmed', backLabel: '← Volver a la confirmación', fixed: false },
+  }
+  const navbar = location.pathname === '/guest/deck-builder'
+    ? { backTo: (location.state as { guestBackTo?: string } | null)?.guestBackTo ?? '/guest', backLabel: '← Volver', fixed: false }
+      : navbarRoutes[location.pathname]
+  const routeState = location.state as { playerNames?: [string, string]; playerIndex?: 0 | 1 } | null
+  const selectedNavbarProfileName = location.pathname !== '/local/pvp/deck-confirmed' && location.pathname.startsWith('/local/') && routeState?.playerNames
+    ? routeState.playerNames[routeState.playerIndex ?? 0]
+    : 'Invitado'
+  return (
+    <NavbarProfileProvider key={location.key} initialName={selectedNavbarProfileName}>
+      <>
+      <AppNavbar navbar={navbar} />
+      <AppRoutes pages={{
+        welcome: <WelcomePage />,
+        login: <LoginPage />,
+        guest: <GuestPage />,
+        guestDeckBuilder: <GuestDeckBuilderRoute />,
+        modeDeckBuilder: <ModeDeckBuilderRoute />,
+        lobby: <LobbyPage />,
+        deckCollection: <DeckCollectionPage />,
+        aiDifficulty: <AIDifficultyPage />,
+        aiDeckConfirmed: <AIDeckConfirmationPage />,
+        localDeckConfirmed: <LocalDeckConfirmationPage />,
+        localDeckEdit: <LocalDeckEditPage />,
+        localSetup: <LocalSetupPage />,
+        localDeckBuilder: <PvPDeckBuilderRoute />,
+        localSelection: <InitialSelectionRoute />,
+        localGame: <LocalDuelRoute />,
+      }} />
+      </>
+    </NavbarProfileProvider>
+  )
+}
+
+export type { AIDifficulty }

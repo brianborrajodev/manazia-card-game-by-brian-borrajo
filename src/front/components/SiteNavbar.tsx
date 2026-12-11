@@ -1,12 +1,15 @@
 import { Link, useNavigate } from 'react-router-dom'
+import { AstaSwordManaziaLogo } from './AstaSwordManaziaLogo'
+import { GuestProfile } from './GuestProfile'
 
 type SiteNavbarProps = {
   backTo: string
   backLabel: string
   fixed?: boolean
+  profileName?: string
 }
 
-export function SiteNavbar({ backTo, backLabel, fixed = true }: SiteNavbarProps) {
+export function SiteNavbar({ backTo, backLabel, fixed = true, profileName = 'Invitado' }: SiteNavbarProps) {
   const navigate = useNavigate()
 
   function goBack() {
@@ -30,8 +33,8 @@ export function SiteNavbar({ backTo, backLabel, fixed = true }: SiteNavbarProps)
           type="button"
           onClick={goBack}
         >{backLabel}</button>
-        <Link className="pointer-events-auto justify-self-center font-[Cinzel,Georgia,serif] text-[27px] leading-none tracking-[.14em] text-[#eee8da] no-underline max-[600px]:text-[21px]" to="/" aria-label="Manazia, inicio">MANAZIA</Link>
-        <span aria-hidden="true" />
+        <Link className="site-navbar-brand pointer-events-auto justify-self-center no-underline" to="/" aria-label="Manazia, inicio"><AstaSwordManaziaLogo /></Link>
+        <GuestProfile name={profileName} />
       </div>
       <div className="relative mx-auto h-px w-[calc(100%-64px)] max-w-[1312px] bg-[linear-gradient(90deg,#67502d,#312b22_43%,#f3973d_50%,#312b22_57%,#67502d)] max-[600px]:w-[calc(100%-32px)]" aria-hidden="true">
         <span className="absolute -top-1 left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 bg-[#f49332]" />

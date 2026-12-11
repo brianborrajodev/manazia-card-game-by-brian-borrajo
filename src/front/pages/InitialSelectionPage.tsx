@@ -1,7 +1,10 @@
-import { useEffect, useReducer, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { getCardArtwork } from '../components/cardArtwork'
-import type { AIDifficulty } from './App'
+import { useContext, useEffect, useReducer, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { InGameNavbar } from '../components/InGameNavbar'
+import { NavbarProfileContext } from '../components/NavbarProfileContext'
+import { getCardArtwork } from '../utils/cardArtwork'
+import { shuffle } from '../utils/shuffle'
+import type { AIDifficulty } from '../types/AIDifficulty'
 import '../styles/InitialSelectionPage.css'
 
 type CardKind = 'asta' | 'mimosa' | 'yuno' | 'noelle' | 'noelle-valkyrie' | 'yuno-boreas' | 'yami' | 'vangeance' | 'luck' | 'magna' | 'charmy' | 'finral' | 'gauche' | 'gordon' | 'grey' | 'henry' | 'nacht' | 'secre' | 'vanessa' | 'zora' | 'asta-adult' | 'asta-devil-union' | 'yuno-adult' | 'charlotte' | 'dante-base' | 'dante-100' | 'dorothy' | 'fana' | 'mars' | 'fuegoleon' | 'jack' | 'julius' | 'kaiser' | 'klaus' | 'langris' | 'licht' | 'lilith-naamah' | 'megicula' | 'nozel' | 'patry' | 'rhya' | 'rill' | 'vanica-base' | 'vanica-100' | 'vetto' | 'zagred' | 'zenon-base' | 'zenon-100' | 'rill-decoy' | 'mereoleona' | 'sekke' | 'ursula'
@@ -121,15 +124,6 @@ const CARD_TEMPLATES: Omit<Card, 'id' | 'displayId'>[] = [
   { kind: 'lilith-naamah', name: 'Lilith y Naamah', attack: 5, health: 9, mana: 11, ability: 'Al entrar, se duplica e invoca una segunda copia.' },
   { kind: 'megicula', name: 'Megicula', attack: 4, health: 10, mana: 11, ability: 'Al atacar a un enemigo, hace 1 de daño a sus aliados adyacentes.' },
 ]
-
-function shuffle<T,>(items: T[]): T[] {
-  const result = [...items]
-  for (let i = result.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[result[i], result[j]] = [result[j], result[i]]
-  }
-  return result
-}
 
 function makePlayer(name: string, playerIndex: number, matchId: string): Player {
   const playerTag = playerIndex === 0 ? 'A' : 'B'
@@ -327,7 +321,12 @@ export function InitialSelectionPage({ playerNames, aiDifficulty, playerDeck, pl
   guestSlotIndex?: number
   guestDifficulty?: AIDifficulty
 }) {
+  const { setName: setNavbarProfileName } = useContext(NavbarProfileContext)
   const [state, dispatch] = useReducer(reducer, { names: playerNames, aiDifficulty, playerDeck, playerDecks, guestDeckOnly, pvpDeckBuilderOnly, pvpEditPlayerIndex, quickStartAI, initialDeck, guestReturnTo, guestBackTo, guestSlotIndex, guestDifficulty }, createInitialState)
+  const currentNavbarPlayerName = state.players[state.currentPlayer].name
+  useEffect(() => {
+    if (pvpDeckBuilderOnly) setNavbarProfileName(currentNavbarPlayerName)
+  }, [currentNavbarPlayerName, pvpDeckBuilderOnly, setNavbarProfileName])
   const [collectionSort, setCollectionSort] = useState<'asc' | 'desc'>('asc')
   const [collectionSearch, setCollectionSearch] = useState('')
   const navigate = useNavigate()
@@ -386,16 +385,15 @@ export function InitialSelectionPage({ playerNames, aiDifficulty, playerDeck, pl
     navigate(guestDeckOnly ? state.guestBackTo ?? '/lobby' : pvpDeckBuilderOnly ? '/local/setup' : aiDifficulty ? '/ai/difficulty' : '/local/setup')
   }
   return (
-    <main className={`opening-screen${usesGlobalNavbar ? ' has-global-navbar' : ''}${isLocalSelection ? ' local-selection-screen' : ''} box-border min-h-svh px-8 pb-12 text-[#f2e8d2] max-[680px]:px-4 max-[680px]:pb-8`}>
-      {!usesGlobalNavbar && <header className="opening-header mx-auto grid h-[76px] w-full max-w-[1320px] grid-cols-[1fr_auto_1fr] items-center">
-        <button
-          type="button"
-          onClick={() => showExitButton ? navigate('/lobby', { replace: true }) : goBack()}
-          className={`opening-back opening-back-button${showExitButton ? ' opening-exit-button' : ''}`}
-        >{showExitButton ? <><span aria-hidden="true">×</span> Salir de la partida</> : <>← {guestDeckOnly ? 'Volver' : pvpDeckBuilderOnly ? 'Volver a nombres' : 'Volver a modos'}</>}</button>
-        <Link to="/" className="opening-brand">MANAZIA</Link>
-        <span className="opening-phase-label">{pvpDeckBuilderOnly ? 'JUGADOR VS JUGADOR' : guestDeckOnly ? state.aiDifficulty ? 'JUGADOR VS IA' : 'MAZO INICIAL DE INVITADO' : aiDifficulty ? `JUGADOR VS IA · ${aiDifficulty.toUpperCase()}` : 'JUGADOR VS JUGADOR · LOCAL'}</span>
-      </header>}
+    <main className={`opening-screen${usesGlobalNavbar ? ' has-global-navbar' : ''}${isLocalSelection ? ' local-selection-screen' : ''}${guestDeckOnly && state.phase === 'complete' && state.guestReturnTo === '/lobby' ? ' guest-deck-complete-screen' : ''} box-border min-h-svh px-8 pb-12 text-[#f2e8d2] max-[680px]:px-4 max-[680px]:pb-8`}>
+      {!usesGlobalNavbar && <InGameNavbar
+        variant="preparation"
+        isExit={showExitButton}
+        backLabel={guestDeckOnly ? 'Volver' : pvpDeckBuilderOnly ? 'Volver a nombres' : 'Volver a modos'}
+        phaseLabel={pvpDeckBuilderOnly ? 'JUGADOR VS JUGADOR' : guestDeckOnly ? state.aiDifficulty ? 'JUGADOR VS IA' : 'MAZO INICIAL DE INVITADO' : aiDifficulty ? `JUGADOR VS IA · ${aiDifficulty.toUpperCase()}` : 'JUGADOR VS JUGADOR · LOCAL'}
+        profileName={!state.aiDifficulty ? state.players[state.currentPlayer].name : undefined}
+        onBack={() => showExitButton ? navigate('/lobby', { replace: true }) : goBack()}
+      />}
 
       {!guestDeckOnly && !pvpDeckBuilderOnly && <>
         <section className={`hero-lives${showOnlyCurrentPlayer ? ' hero-lives-single' : ''}`} aria-label="Vida de los héroes">
@@ -477,6 +475,20 @@ export function InitialSelectionPage({ playerNames, aiDifficulty, playerDeck, pl
           <p className="opening-eyebrow">Mazo de {state.players[0].name} confirmado</p>
           <h1>Turno de <span className="deck-builder-player-name">{state.players[1].name}</span></h1>
           <p className="opening-instructions">Pasa el dispositivo al segundo jugador antes de mostrar la colección.</p>
+          <svg className="deck-player-progress" viewBox="0 0 360 104" role="img" aria-label={`Mazo de ${state.players[0].name} confirmado; falta elegir el mazo de ${state.players[1].name}`}>
+            <path className="deck-progress-line" d="M105 38 H255" />
+            <g className="deck-progress-complete">
+              <rect x="35" y="10" width="140" height="56" rx="8" />
+              <circle cx="105" cy="38" r="14" />
+              <path d="m98 38 5 5 10-11" />
+              <text x="105" y="91" textAnchor="middle">JUGADOR 1</text>
+            </g>
+            <g className="deck-progress-current">
+              <rect x="185" y="10" width="140" height="56" rx="8" />
+              <circle cx="255" cy="38" r="14" />
+              <text x="255" y="91" textAnchor="middle">JUGADOR 2</text>
+            </g>
+          </svg>
           <button className="opening-confirm" type="button" onClick={() => dispatch({ type: 'PASS_DECK_DEVICE' })}>Elegir mazo de {state.players[1].name}</button>
         </section>
       )}
@@ -507,6 +519,10 @@ export function InitialSelectionPage({ playerNames, aiDifficulty, playerDeck, pl
           <p className="opening-eyebrow">Mazos confirmados</p>
           <h1>Turno de <span className="deck-builder-player-name">{state.players[0].name}</span></h1>
           <p className="opening-instructions">Pasa el dispositivo al primer jugador para revisar su mano inicial.</p>
+          <div className="opening-timer handoff-timer-spacer" aria-hidden="true">00:30</div>
+          <div className="opening-hand handoff-card-backs" aria-label="Tres cartas boca abajo">
+            {state.players[0].hand.map((card) => <div className="opening-card handoff-card-back" key={card.id} aria-hidden="true"><span className="handoff-card-back-emblem">M</span></div>)}
+          </div>
           <button className="opening-confirm" type="button" onClick={() => dispatch({ type: 'PASS_DEVICE' })}>Mostrar mano de {state.players[0].name}</button>
         </section>
       )}
@@ -516,12 +532,16 @@ export function InitialSelectionPage({ playerNames, aiDifficulty, playerDeck, pl
           <p className="opening-eyebrow">Mano de {state.players[0].name} confirmada</p>
           <h1>Turno de <span className="deck-builder-player-name">{state.players[1].name}</span></h1>
           <p className="opening-instructions">Pasa el dispositivo al segundo jugador antes de mostrar su mano.</p>
+          <div className="opening-timer handoff-timer-spacer" aria-hidden="true">00:30</div>
+          <div className="opening-hand handoff-card-backs" aria-label="Tres cartas boca abajo">
+            {state.players[1].hand.map((card) => <div className="opening-card handoff-card-back" key={card.id} aria-hidden="true"><span className="handoff-card-back-emblem">M</span></div>)}
+          </div>
           <button className="opening-confirm" type="button" onClick={() => dispatch({ type: 'PASS_MULLIGAN_DEVICE' })}>Mostrar mano de {state.players[1].name}</button>
         </section>
       )}
 
       {state.phase === 'complete' && (
-        <section className="opening-content selection-complete">
+        <section className={`opening-content selection-complete${guestDeckOnly && state.guestReturnTo === '/lobby' ? ' guest-deck-complete' : ''}`}>
           {guestDeckOnly ? <>
             <p className="opening-eyebrow">Mazo inicial creado</p>
             <h1>Tu mazo está listo</h1>
@@ -545,7 +565,7 @@ export function InitialSelectionPage({ playerNames, aiDifficulty, playerDeck, pl
               const isModeSetup = destination === '/ai/difficulty' || destination === '/local/setup'
               const nextState = isModeSetup ? { playerDeck: deck } : undefined
               navigate(destination, nextState ? { state: nextState } : undefined)
-            }}>Continuar</button>
+            }}>{state.guestReturnTo === '/lobby' ? 'Seleccionar modos' : 'Continuar'}</button>
           </> : pvpDeckBuilderOnly ? <>
             <p className="opening-eyebrow">Mazos listos</p>
             <h1>Duelo preparado</h1>
