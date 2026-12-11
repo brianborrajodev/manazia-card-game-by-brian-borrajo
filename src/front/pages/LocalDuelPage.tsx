@@ -93,7 +93,7 @@ function getBlockingTaunts(board: Unit[], attacks: AttackOrder[]): Unit[] {
     for (const attack of incoming) {
       const dodges = !projected.silenced && ((projected.kind === 'luck' && attack.luckRoll < .3)
         || ((projected.kind === 'patry' || projected.kind === 'yuno-boreas') && attack.luckRoll < .1))
-      if (attack.missed || dodges || hasEffectImmunity(projected)) continue
+      if (attack.missed || dodges) continue
       if (projected.zoraWard && !projected.silenced) {
         projected = { ...projected, zoraWard: false }
         continue
@@ -263,14 +263,13 @@ function finishAttackPlanning(state: DuelState, message = 'Resolviendo ataques p
       const targetId = target.id
       const targetSnapshot = { ...target }
       const zoraEvades = Boolean(target.zoraWard && !target.silenced)
-      const targetImmune = hasEffectImmunity(target)
-      const targetDamage = zoraEvades || targetImmune
+      const targetDamage = zoraEvades
         ? { currentHealth: target.currentHealth, armor: target.armor ?? 0 }
         : receiveDamage(target, attacker, attacker.attack)
       let attackerDamageResult = zoraEvades
         ? { currentHealth: attacker.currentHealth, armor: attacker.armor ?? 0 }
         : receiveDamage(attacker, target, target.attack)
-      const targetWasDamaged = !zoraEvades && !targetImmune
+      const targetWasDamaged = !zoraEvades
       if (target.kind === 'licht' && !target.silenced && targetWasDamaged) {
         attackerDamageResult = receiveDamage({ ...attacker, ...attackerDamageResult }, target, 2)
       }
@@ -288,7 +287,6 @@ function finishAttackPlanning(state: DuelState, message = 'Resolviendo ataques p
         : []
       const splashDamage = new Map<string, { currentHealth: number; armor: number }>()
       for (const splashTarget of splashTargets) {
-        if (hasEffectImmunity(splashTarget)) continue
         const result = receiveDamage(splashTarget, attacker, 1)
         splashDamage.set(splashTarget.id, result)
         if (result.currentHealth <= 0) deaths.push({ ...splashTarget, damageReceived: Math.max(0, splashTarget.currentHealth - result.currentHealth), sourceName: attacker.name })
@@ -1077,7 +1075,6 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
           projectedTarget = { ...projectedTarget, zoraWard: false }
           return false
         }
-        if (hasEffectImmunity(projectedTarget)) return false
         projectedTarget = { ...projectedTarget, ...receiveDamage(projectedTarget, attacker, attacker.attack) }
         return projectedTarget.currentHealth <= 0
       })
