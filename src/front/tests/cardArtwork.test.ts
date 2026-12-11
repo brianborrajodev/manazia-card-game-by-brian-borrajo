@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getCardArtwork } from '../components/cardArtwork'
+import { getCardArtwork } from '../utils/cardArtwork'
 
 describe('getCardArtwork', () => {
   it('returns the artwork assigned to a known card kind', () => {

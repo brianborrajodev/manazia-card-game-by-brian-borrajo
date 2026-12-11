@@ -38,10 +38,14 @@ Vite queda disponible en [http://localhost:5173](http://localhost:5173). Detén 
 
 ## Organización del código
 
-- `src/front/pages/App.tsx`: rutas, bienvenida, lobby y configuración de modos.
+- `src/front/routes.tsx`: declaraciones centralizadas de React Router.
+- `src/front/App.tsx`: composición del navbar y páginas registradas en las rutas.
+- `src/front/pages/`: pantallas, cada una en su propio archivo TSX.
+- `src/front/components/`: componentes reutilizables y adaptadores de ruta.
 - `src/front/pages/InitialSelectionPage.tsx`: catálogo de cartas, construcción de mazos y selección de mano inicial.
 - `src/front/pages/LocalDuelPage.tsx`: estado y reglas de la partida local y contra IA.
-- `src/front/components/cardArtwork.ts`: asociación de cartas con ilustraciones.
+- `src/front/utils/cardArtwork.ts`: asociación de tipos de carta con sus ilustraciones.
+- `src/front/utils/shuffle.ts`: barajado genérico e inmutable de listas.
 - `src/front/components/SiteNavbar.tsx`: navbar global Tailwind, compartido por lobby, configuración y construcción de mazos, dimensionado respecto al viewport.
 - `src/front/styles/`: estilos de las pantallas y estilos globales.
 - `src/front/tests/`: pruebas de frontend; `src/back/tests/`: pruebas de backend (preparado para cuando exista backend).

@@ -1,0 +1,25 @@
+import { Link } from 'react-router-dom'
+import welcomeArtwork from '../assets/images/backgrounds/manazia-login-page.jpg'
+import welcomeBackgroundVideo from '../assets/images/backgrounds/manazia-login-page.mp4'
+
+export function WelcomePage() {
+  return (
+    <main className="welcome-screen relative grid min-h-svh place-items-center overflow-hidden bg-[#090b0d] bg-cover bg-center text-[#eee8da]" style={{ backgroundImage: `url(${welcomeArtwork})` }}>
+      <video className="welcome-background-video" src={welcomeBackgroundVideo} poster={welcomeArtwork} autoPlay muted loop playsInline aria-hidden="true" />
+      <div className="welcome-vignette" />
+      <section className="welcome-content" aria-labelledby="brand-title">
+        <p className="eyebrow">Un juego de cartas y destino</p>
+        <h1 id="brand-title">MANAZIA</h1>
+        <div className="ornament" aria-hidden="true"><span /></div>
+        <p className="tagline">Tu leyenda comienza con una carta.</p>
+        <p className="intro">Elige cómo entrar al mundo de Manazia.</p>
+        <nav className="welcome-actions" aria-label="Acceso al juego">
+          <Link className="action-button action-primary" to="/guest">Jugar como invitado</Link>
+          <Link className="action-button action-secondary" to="/login">Iniciar sesión / Registrarse</Link>
+        </nav>
+      </section>
+      <span className="screen-corner corner-left" aria-hidden="true" />
+      <span className="screen-corner corner-right" aria-hidden="true" />
+    </main>
+  )
+}
