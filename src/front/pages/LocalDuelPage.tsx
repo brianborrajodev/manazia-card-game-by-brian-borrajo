@@ -85,6 +85,31 @@ function receiveDamage(defender: Unit, attacker: Unit, damage: number): { curren
   }
 }
 
+function getBlockingTaunts(board: Unit[], attacks: AttackOrder[]): Unit[] {
+  return board.filter((unit) => {
+    if (!unit.taunt) return false
+    let projected = { ...unit }
+    const incoming = attacks.filter((attack) => attack.targetId === unit.id)
+    for (const attack of incoming) {
+      const dodges = !projected.silenced && ((projected.kind === 'luck' && attack.luckRoll < .3)
+        || ((projected.kind === 'patry' || projected.kind === 'yuno-boreas') && attack.luckRoll < .1))
+      if (attack.missed || dodges || hasEffectImmunity(projected)) continue
+      if (projected.zoraWard && !projected.silenced) {
+        projected = { ...projected, zoraWard: false }
+        continue
+      }
+      const damage = receiveDamage(projected, attack.attacker, attack.attacker.attack)
+      projected = { ...projected, ...damage }
+      if (projected.currentHealth <= 0) {
+        if (projected.reviveAvailable && !projected.revived) {
+          projected = { ...projected, currentHealth: projected.health, reviveAvailable: false, revived: true }
+        } else return false
+      }
+    }
+    return true
+  })
+}
+
 function recoverOrRemove(unit: Unit): Unit[] {
   if (unit.currentHealth > 0) return [unit]
   if (unit.reviveAvailable && !unit.revived) {
@@ -326,7 +351,7 @@ function reduceDuel(state: DuelState, action: Action): DuelState {
     for (const attacker of attackers) {
       if (!canAttack(attacker)) continue
       const enemyUnits = next.players[0].board
-      const taunts = enemyUnits.filter((unit) => unit.taunt)
+      const taunts = getBlockingTaunts(enemyUnits, next.attacks)
       const target = taunts.length
         ? [...taunts].sort((a, b) => a.currentHealth - b.currentHealth)[0]
         : difficulty === 'Fácil' ? enemyUnits[Math.floor(Math.random() * Math.max(1, enemyUnits.length))] : [...enemyUnits].sort((a, b) => a.currentHealth - b.currentHealth)[0]
@@ -637,7 +662,7 @@ function reduceDuel(state: DuelState, action: Action): DuelState {
 
   if (action.type === 'CHOOSE_TARGET' && state.phase === 'turn' && state.selectedAttackerId && !state.pendingYuno) {
     const enemy = state.players[(1 - state.currentPlayer) as 0 | 1]
-    const taunts = enemy.board.filter((unit) => unit.taunt)
+    const taunts = getBlockingTaunts(enemy.board, state.attacks)
     if (taunts.length && (action.targetId === null || !taunts.some((unit) => unit.id === action.targetId))) {
       return { ...state, message: `Provocar obliga a atacar primero a ${taunts.map((unit) => unit.name).join(', ')}.` }
     }
@@ -804,7 +829,7 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
   const lowerPlayer = isAiTurn ? enemy : active
   const upperPlayerIndex = isAiTurn ? state.currentPlayer : enemyIndex
   const lowerPlayerIndex = isAiTurn ? enemyIndex : state.currentPlayer
-  const taunts = enemy.board.filter((unit) => unit.taunt)
+  const taunts = getBlockingTaunts(enemy.board, state.attacks)
   const draggedCard = active.hand.find((card) => card.id === draggingCardId)
   const currentOrder = state.phase === 'resolving' ? state.attacks[state.resolutionIndex] : null
   const aimingUnitId = state.selectedAttackerId ?? (state.pendingYuno ? state.pendingYunoUnitId : null)
