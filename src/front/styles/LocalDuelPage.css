@@ -467,11 +467,37 @@
 .duel-card-hand-panel .duel-hand-card { height: 164px; margin-bottom: 0; transform: none; }
 .duel-card-hand-panel .duel-hand-card:not(:disabled):hover,
 .duel-card-hand-panel .duel-hand-card:not(:disabled):focus-visible { z-index: 30 !important; transform: translateY(-18px) scale(1.25); }
+.developer-test-panel { align-items: center; }
+.developer-test-actions { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.developer-test-open { min-height: 48px; padding: 0 24px; color: #f5d99f; background: linear-gradient(180deg, #40321f, #211910); border: 1px solid #c29755; border-radius: 4px; box-shadow: 0 0 18px rgb(207 157 74 / 16%); cursor: pointer; font: 600 14px 'Cinzel', Georgia, serif; }
+.developer-test-open:hover { border-color: #f4d28e; box-shadow: 0 0 24px rgb(207 157 74 / 35%); }
+.developer-test-clear { min-height: 42px; padding: 0 16px; color: #ffd4d4; background: linear-gradient(180deg, #482327, #241417); border: 1px solid #9d5055; border-radius: 4px; cursor: pointer; font: 600 11px 'Cinzel', Georgia, serif; }
+.developer-test-clear:hover { background: linear-gradient(180deg, #653036, #35191d); border-color: #e0797d; }
+.developer-card-picker-backdrop { position: fixed; z-index: 150; inset: 0; display: grid; place-items: center; padding: 20px; background: rgb(0 0 0 / 76%); backdrop-filter: blur(5px); }
+.developer-card-picker { display: flex; width: min(100%, 780px); max-height: min(82dvh, 850px); flex-direction: column; padding: 20px; box-sizing: border-box; color: #eee2cd; background: linear-gradient(145deg, #171d1f, #090d0f); border: 1px solid #9b7949; box-shadow: 0 24px 90px #000c, inset 0 1px rgb(255 231 184 / 9%); }
+.developer-card-picker > header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 14px; border-bottom: 1px solid rgb(192 155 96 / 25%); }
+.developer-card-picker > header p { margin: 0 0 4px; color: #c09a5e; font-size: 9px; letter-spacing: .18em; }
+.developer-card-picker > header h2 { margin: 0; color: #f0dfc1; font: 500 20px 'Cinzel', Georgia, serif; }
+.developer-card-picker > header button { width: 36px; height: 36px; color: #e5d3b4; background: #25221c; border: 1px solid #695536; cursor: pointer; font-size: 24px; }
+.developer-card-search { display: grid; gap: 6px; margin: 14px 0; color: #c8b794; font-size: 11px; }
+.developer-card-search input { min-height: 40px; padding: 0 12px; color: #f4ead9; background: #0d1112; border: 1px solid #544936; outline-color: #dfb968; }
+.developer-card-picker-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-color: #80633e #171a19; }
+.developer-test-card-option { display: flex; min-height: 56px; align-items: center; gap: 10px; padding: 6px; border-bottom: 1px solid rgb(192 155 96 / 15%); }
+.developer-test-card-option > img { width: 32px; height: 44px; flex: 0 0 32px; object-fit: cover; border: 1px solid #8c7045; }
+.developer-test-card-copy { display: grid; min-width: 0; flex: 1; gap: 4px; }
+.developer-test-card-copy strong { overflow: hidden; color: #e8dcc7; font: 500 12px 'Cinzel', Georgia, serif; text-overflow: ellipsis; white-space: nowrap; }
+.developer-test-card-copy small { color: #aaa08f; font-size: 10px; }
+.developer-test-card-option > button { min-width: 66px; min-height: 34px; color: #e9d5ac; background: #24251f; border: 1px solid #665536; cursor: pointer; font-size: 10px; }
+.developer-test-card-option > button:hover { background: #3a3325; border-color: #e0b86f; }
+.developer-card-empty { padding: 20px; color: #aaa08f; text-align: center; }
 @media (min-width: 1200px) {
   .duel-card-hand-panel { width: min(calc(100% - 500px), 1260px); margin-right: 0; margin-left: 238px; }
 }
 @media (max-width: 680px) {
   .duel-card-hand-panel { flex-basis: 142px; height: 142px; gap: 4px; }
+  .developer-test-actions { flex-direction: column; gap: 7px; }
+  .developer-test-open { min-height: 40px; padding: 0 16px; font-size: 11px; }
+  .developer-test-clear { min-height: 34px; }
   .duel-hand-counter { top: 6px; left: 6px; padding: 6px 7px; font-size: 9px; }
   .duel-card-hand-panel .duel-hand-card { max-width: 96px; height: 126px; }
   .duel-card-hand-panel .duel-hand-card:not(:disabled):hover,

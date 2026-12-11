@@ -125,6 +125,15 @@ const CARD_TEMPLATES: Omit<Card, 'id' | 'displayId'>[] = [
   { kind: 'megicula', name: 'Megicula', attack: 4, health: 10, mana: 11, ability: 'Al atacar a un enemigo, hace 1 de daño a sus aliados adyacentes.' },
 ]
 
+// eslint-disable-next-line react-refresh/only-export-components
+export function createDeveloperTestCardCollection(): InitialCard[] {
+  return CARD_TEMPLATES.map((template, index) => ({
+    ...template,
+    id: `developer-test-card-${index + 1}`,
+    displayId: `TEST-${String(index + 1).padStart(2, '0')}`,
+  }))
+}
+
 function makePlayer(name: string, playerIndex: number, matchId: string): Player {
   const playerTag = playerIndex === 0 ? 'A' : 'B'
   const collection = CARD_TEMPLATES.map((template, index) => ({
@@ -133,6 +142,14 @@ function makePlayer(name: string, playerIndex: number, matchId: string): Player 
     displayId: `${playerTag}-${String(index + 1).padStart(2, '0')}`,
   }))
   return { name, hand: [], deck: collection }
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function createDeveloperTestPlayers(): [InitialPlayer, InitialPlayer] {
+  return [
+    { name: 'Jugador inferior', deck: [], hand: [] },
+    { name: 'Jugador superior', deck: [], hand: [] },
+  ]
 }
 
 function createInitialState({ names, aiDifficulty, playerDeck, playerDecks, guestDeckOnly, pvpDeckBuilderOnly, pvpEditPlayerIndex, quickStartAI, initialDeck, guestReturnTo, guestBackTo, guestSlotIndex, guestDifficulty }: {

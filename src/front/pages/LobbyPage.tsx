@@ -27,6 +27,15 @@ export function LobbyPage() {
               <span className="action-button action-primary">Jugar modo</span>
             </div>
           </Link>
+          <Link className="mode-card mode-developer" to="/local/dev-field" aria-label="Elegir campo de pruebas para desarrolladores">
+            <div className="mode-art"><span className="mode-number">03</span></div>
+            <div className="mode-copy">
+              <p className="mode-kicker">Herramientas de desarrollo</p>
+              <h2>Campo de pruebas</h2>
+              <p>Añade cualquier carta sin coste al campo de cualquiera de los dos jugadores.</p>
+              <span className="action-button action-primary">Abrir campo</span>
+            </div>
+          </Link>
         </div>
         <footer className="lobby-footer">Domina los elementos. Escribe tu destino.</footer>
       </section>

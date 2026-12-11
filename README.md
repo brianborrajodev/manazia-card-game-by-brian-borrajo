@@ -1,6 +1,6 @@
 # Manazia
 
-Manazia es un prototipo de juego de cartas 1 contra 1 inspirado en *Black Clover*. Actualmente permite jugar contra una IA (con dificultad seleccionable) o en PvP local, compartiendo un dispositivo. La autenticación y el multijugador en línea todavía no están implementados; la pantalla de acceso es solo una maqueta.
+Manazia es un prototipo de juego de cartas 1 contra 1 inspirado en *Black Clover*. Actualmente permite jugar contra una IA (con dificultad seleccionable), en PvP local compartiendo un dispositivo y en un campo de pruebas para desarrolladores. La autenticación y el multijugador en línea todavía no están implementados; la pantalla de acceso es solo una maqueta.
 
 ## Estado actual
 
@@ -9,6 +9,7 @@ Manazia es un prototipo de juego de cartas 1 contra 1 inspirado en *Black Clover
 - Ataques planificados contra unidades o el héroe, que se resuelven al terminar el turno.
 - Habilidades de cartas, efectos de estado, armadura, provocación y daño por agotamiento.
 - Los mazos de invitado se guardan en `sessionStorage`; no son persistentes entre sesiones del navegador.
+- El campo de pruebas permite añadir cualquier carta sin coste a cualquiera de los dos lados, respetando el máximo de 6 unidades por lado.
 
 En el modo local, los participantes preparan sus mazos y revisan la mano inicial por turnos. En el modo contra IA, la IA ocupa el lado superior y el jugador el inferior.
 

@@ -17,6 +17,7 @@ export type AppRoutePages = {
   localDeckBuilder: ReactNode
   localSelection: ReactNode
   localGame: ReactNode
+  developerTestField: ReactNode
 }
 
 export function AppRoutes({ pages }: { pages: AppRoutePages }) {
@@ -37,6 +38,7 @@ export function AppRoutes({ pages }: { pages: AppRoutePages }) {
       <Route path="/local/deck-builder" element={pages.localDeckBuilder} />
       <Route path="/local/selection" element={pages.localSelection} />
       <Route path="/local/game" element={pages.localGame} />
+      <Route path="/local/dev-field" element={pages.developerTestField} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
