@@ -127,6 +127,8 @@
 .kind-finral .duel-card-artwork,
 .kind-nacht .duel-card-artwork { object-position: 68% center; }
 .kind-jack .duel-card-artwork { object-position: 15% center; }
+.kind-grey .duel-card-artwork { object-position: center top; }
+.kind-secre .duel-card-artwork { object-position: center 15%; }
 .kind-zenon-100 .duel-card-artwork { object-position: 85% center; }
 .duel-unit:disabled { cursor: default; opacity: .83; }
 .duel-unit.unit-ready { border-color: #86b99c; box-shadow: 0 0 14px rgb(105 197 151 / 24%); }
