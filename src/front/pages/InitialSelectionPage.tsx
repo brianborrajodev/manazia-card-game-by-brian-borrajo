@@ -1,6 +1,7 @@
 import { useContext, useEffect, useReducer, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { InGameNavbar } from '../components/InGameNavbar'
+import { AttackFistIcon, HealthHeartIcon, ManaFlameIcon } from '../components/CardStatIcons'
 import { NavbarProfileContext } from '../components/NavbarProfileContext'
 import { getCardArtwork } from '../utils/cardArtwork'
 import { shuffle } from '../utils/shuffle'
@@ -305,21 +306,40 @@ function reducer(state: SelectionState, action: Action): SelectionState {
   return state
 }
 
-function CardView({ card, selected, onSelect, deckMode = false }: { card: Card; selected: boolean; onSelect: () => void; deckMode?: boolean }) {
-  return (
-    <button
-      type="button"
-      className={`opening-card opening-${card.kind}${selected ? ' opening-selected' : ''}`}
-      aria-pressed={selected}
-      onClick={onSelect}
-    >
-      <span className="opening-cost">{card.mana}</span>
+function CardView({ card, selected, onSelect, deckMode = false, onPreview }: { card: Card; selected: boolean; onSelect: () => void; deckMode?: boolean; onPreview?: () => void }) {
+  const cardContents = <>
+      <span className="opening-cost" aria-label={`${card.mana} de maná`}><ManaFlameIcon /><strong>{card.mana}</strong></span>
       <span className="opening-card-id">{card.displayId}</span>
       <img className="opening-card-artwork" src={getCardArtwork(card.kind)} alt="" />
-      <strong className="opening-name">{card.name}</strong>
-      <span className="opening-ability">{card.ability}</span>
-      <span className="opening-stats"><b>{card.attack}<small>ATQ</small></b><b>{card.health}<small>VIDA</small></b></span>
+      <strong className={`opening-name${deckMode && card.name.length > 20 ? ' opening-name-compact' : ''}${deckMode && card.name.length > 27 ? ' opening-name-condensed' : ''}`}>{card.name}</strong>
+      <span className="opening-stats"><b className="opening-attack-stat"><AttackFistIcon /><strong>{card.attack}</strong></b><b className="opening-health-stat"><HealthHeartIcon /><strong>{card.health}</strong></b></span>
       <span className="opening-select-label">{deckMode ? (selected ? 'En tu mazo' : 'Añadir al mazo') : (selected ? 'Seleccionada para cambiar' : 'Toca para cambiar')}</span>
+  </>
+  return deckMode ? (
+    <article className={`opening-card opening-${card.kind}${selected ? ' opening-selected' : ''} deck-card-actionable`}>
+      {cardContents}
+      <div className="deck-card-actions">
+        <button type="button" aria-label={`Ver detalles de ${card.name}`} onClick={onPreview}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 5 5M8.2 10.8h5.2M10.8 8.2v5.2"/></svg>
+          <span>Ver detalles</span>
+        </button>
+        <button
+          className={selected ? 'deck-card-remove-action' : 'deck-card-add-action'}
+          type="button"
+          aria-label={`${selected ? 'Quitar' : 'Añadir'} ${card.name} ${selected ? 'del' : 'al'} mazo`}
+          onClick={(event) => {
+            onSelect()
+            event.currentTarget.blur()
+          }}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d={selected ? 'M5 12h14' : 'M12 5v14M5 12h14'}/></svg>
+          <span>{selected ? 'Quitar del mazo' : 'Añadir al mazo'}</span>
+        </button>
+      </div>
+    </article>
+  ) : (
+    <button type="button" className={`opening-card opening-${card.kind}${selected ? ' opening-selected' : ''}`} aria-pressed={selected} onClick={onSelect}>
+      {cardContents}
     </button>
   )
 }
@@ -347,6 +367,7 @@ export function InitialSelectionPage({ playerNames, aiDifficulty, playerDeck, pl
   }, [currentNavbarPlayerName, pvpDeckBuilderOnly, setNavbarProfileName])
   const [collectionSort, setCollectionSort] = useState<'asc' | 'desc'>('asc')
   const [collectionSearch, setCollectionSearch] = useState('')
+  const [previewCard, setPreviewCard] = useState<Card | null>(null)
   const navigate = useNavigate()
   const hasNavigatedToAIDeckConfirmation = useRef(false)
   const hasNavigatedToLocalDeckConfirmation = useRef(false)
@@ -457,6 +478,7 @@ export function InitialSelectionPage({ playerNames, aiDifficulty, playerDeck, pl
                     deckMode
                     selected={state.selectedDeckIds.includes(card.id)}
                     onSelect={() => dispatch({ type: 'SELECT_DECK_CARD', cardId: card.id })}
+                    onPreview={() => setPreviewCard(card)}
                   />
                 ))}
                 {!sortedCollection.length && <p className="deck-no-results">No hay cartas que coincidan con la búsqueda.</p>}
@@ -606,6 +628,25 @@ export function InitialSelectionPage({ playerNames, aiDifficulty, playerDeck, pl
             <button className="opening-confirm opening-return" type="button" onClick={() => navigate('/local/game', { state: { players: state.players, aiDifficulty } })}>Empezar partida</button>
           </>}
         </section>
+      )}
+
+      {previewCard && (
+        <div className="deck-card-preview-backdrop" onClick={() => setPreviewCard(null)}>
+          <section className="deck-card-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="deck-card-preview-title" onClick={(event) => event.stopPropagation()}>
+            <button className="deck-card-preview-close" type="button" aria-label="Cerrar detalles" onClick={() => setPreviewCard(null)}>×</button>
+            <img src={getCardArtwork(previewCard.kind)} alt={`Ilustración de ${previewCard.name}`} />
+            <div className="deck-card-preview-info">
+              <p className="opening-eyebrow">Detalles de la carta</p>
+              <h2 id="deck-card-preview-title">{previewCard.name}</h2>
+              <p>{previewCard.ability}</p>
+              <div className="deck-card-preview-stats">
+                <span aria-label={`${previewCard.mana} de maná`}><ManaFlameIcon /><b>{previewCard.mana}</b><small>MANÁ</small></span>
+                <span aria-label={`${previewCard.attack} de ataque`}><AttackFistIcon /><b>{previewCard.attack}</b><small>ATQ</small></span>
+                <span aria-label={`${previewCard.health} de vida`}><HealthHeartIcon /><b>{previewCard.health}</b><small>VIDA</small></span>
+              </div>
+            </div>
+          </section>
+        </div>
       )}
     </main>
   )
