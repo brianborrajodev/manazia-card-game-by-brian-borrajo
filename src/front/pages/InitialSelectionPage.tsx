@@ -7,7 +7,7 @@ import { shuffle } from '../utils/shuffle'
 import type { AIDifficulty } from '../types/AIDifficulty'
 import '../styles/InitialSelectionPage.css'
 
-type CardKind = 'asta' | 'mimosa' | 'yuno' | 'noelle' | 'noelle-valkyrie' | 'yuno-boreas' | 'yami' | 'vangeance' | 'luck' | 'magna' | 'charmy' | 'finral' | 'gauche' | 'gordon' | 'grey' | 'henry' | 'nacht' | 'secre' | 'vanessa' | 'zora' | 'asta-adult' | 'asta-devil-union' | 'yuno-adult' | 'charlotte' | 'dante-base' | 'dante-100' | 'dorothy' | 'fana' | 'mars' | 'fuegoleon' | 'jack' | 'julius' | 'kaiser' | 'klaus' | 'langris' | 'licht' | 'lilith-naamah' | 'megicula' | 'nozel' | 'patry' | 'rhya' | 'rill' | 'vanica-base' | 'vanica-100' | 'vetto' | 'zagred' | 'zenon-base' | 'zenon-100' | 'rill-decoy' | 'mereoleona' | 'sekke' | 'ursula'
+type CardKind = 'asta' | 'mimosa' | 'yuno' | 'noelle' | 'noelle-valkyrie' | 'yuno-boreas' | 'yami' | 'vangeance' | 'luck' | 'magna' | 'charmy' | 'finral' | 'gauche' | 'gordon' | 'grey' | 'henry' | 'nacht' | 'secre' | 'vanessa' | 'zora' | 'asta-adult' | 'asta-devil-union' | 'yuno-adult' | 'charlotte' | 'dante-base' | 'dante-100' | 'dorothy' | 'fana' | 'mars' | 'fuegoleon' | 'jack' | 'julius' | 'kaiser' | 'klaus' | 'langris' | 'licht' | 'lilith-naamah' | 'megicula' | 'nozel' | 'patry' | 'rhya' | 'rill' | 'vanica-base' | 'vanica-100' | 'vetto' | 'zagred' | 'zenon-base' | 'zenon-100' | 'rill-decoy' | 'mereoleona' | 'sekke' | 'ursula' | 'lucifero'
 export type InitialCard = {
   id: string
   displayId: string
@@ -123,6 +123,7 @@ const CARD_TEMPLATES: Omit<Card, 'id' | 'displayId'>[] = [
   { kind: 'asta-devil-union', name: 'Asta (Unión Demoníaca)', attack: 6, health: 8, mana: 11, ability: 'Ignora efectos secundarios. Al entrar, golpea a 2 enemigos aleatorios.' },
   { kind: 'lilith-naamah', name: 'Lilith y Naamah', attack: 5, health: 9, mana: 11, ability: 'Al entrar, se duplica e invoca una segunda copia.' },
   { kind: 'megicula', name: 'Megicula', attack: 4, health: 10, mana: 11, ability: 'Al atacar a un enemigo, hace 1 de daño a sus aliados adyacentes.' },
+  { kind: 'lucifero', name: 'Lucifero', attack: 6, health: 12, mana: 12, ability: 'Inmune a efectos secundarios. Al entrar, reduce en 2 el ataque y la vida de todos los enemigos.' },
 ]
 
 // eslint-disable-next-line react-refresh/only-export-components
@@ -598,8 +599,8 @@ export function InitialSelectionPage({ playerNames, aiDifficulty, playerDeck, pl
             <p className="life-rule">La partida se pierde al llegar a 0 de vida.</p>
             <div className="starting-mana">
               <span className="starting-mana-gem" aria-hidden="true">1</span>
-              <div><strong>Maná inicial: 1/1</strong><small>+1 de maná por turno hasta un máximo de 11/11.</small></div>
-              <span className="starting-mana-cap">11/11</span>
+              <div><strong>Maná inicial: 1/1</strong><small>+1 de maná por turno hasta un máximo de 12/12.</small></div>
+              <span className="starting-mana-cap">12/12</span>
             </div>
             <p className="summon-rule"><strong>Invocación:</strong> una carta no puede atacar durante el turno en que entra en juego; podrá atacar desde los turnos siguientes.</p>
             <button className="opening-confirm opening-return" type="button" onClick={() => navigate('/local/game', { state: { players: state.players, aiDifficulty } })}>Empezar partida</button>
