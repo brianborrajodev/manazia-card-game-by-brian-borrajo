@@ -217,7 +217,8 @@
 .opening-finral .opening-card-artwork,
 .opening-nacht .opening-card-artwork { object-position: 68% center; }
 .opening-jack .opening-card-artwork { object-position: 15% center; }
-.opening-grey .opening-card-artwork { object-position: center 20%; }
+.opening-grey .opening-card-artwork { object-position: center top; }
+.opening-secre .opening-card-artwork { object-position: center 15%; }
 .opening-zenon-100 .opening-card-artwork { object-position: 85% center; }
 .opening-card::after { position: absolute; z-index: 1; inset: 0; background: linear-gradient(180deg, rgb(8 10 12 / 20%) 0%, rgb(8 10 12 / 8%) 35%, rgb(8 10 12 / 72%) 72%, rgb(8 10 12 / 94%) 100%); content: ''; pointer-events: none; }
 .opening-card::before { position: absolute; z-index: 3; inset: 0; background: url('../assets/images/ui/marco-carta.png') center / 117% 114% no-repeat; content: ''; pointer-events: none; }
