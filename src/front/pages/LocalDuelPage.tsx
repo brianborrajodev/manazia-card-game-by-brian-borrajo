@@ -7,6 +7,7 @@ import type { AIDifficulty } from '../types/AIDifficulty'
 import { getCardArtwork } from '../utils/cardArtwork'
 import { shuffle } from '../utils/shuffle'
 import { InGameNavbar } from '../components/InGameNavbar'
+import { AttackFistIcon, HealthHeartIcon, ManaFlameIcon } from '../components/CardStatIcons'
 import '../styles/LocalDuelPage.css'
 
 type Unit = InitialCard & { currentHealth: number; summoningSick: boolean; attackedThisTurn: boolean }
@@ -14,6 +15,7 @@ type DeadUnit = Unit & { damageReceived: number; sourceName: string }
 type CardPreview = InitialCard & { currentHealth?: number }
 type DuelPlayer = InitialPlayer & { life: number; board: Unit[]; mana: number; maxMana: number; fatigue: number }
 type Point = { x: number; y: number }
+
 const MAX_HAND_SIZE = 9
 const MAX_BOARD_UNITS = 6
 type AttackOrder = { id: string; attackerId: string; attacker: Unit; targetId: string | null; target: Unit | null; deaths: DeadUnit[]; luckRoll: number; missed: boolean; from: Point; to: Point }
@@ -1103,8 +1105,7 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
         type="button"
         className={`duel-unit kind-${unit.kind}${canAttack(unit) && isOwn ? ' unit-ready' : ''}${isSelected ? ' unit-selected' : ''}${isPlanned ? ' unit-planned' : ''}${canTarget ? ' unit-targetable' : ''}${isCurrentAttacker ? ' unit-attacking' : ''}${isCurrentTarget ? ' unit-hit' : ''}${isCurrentDeath ? ' unit-doomed' : ''}${hasArmorAura ? ' unit-armored' : ''}${isShieldBreaking ? ' unit-shield-breaking' : ''}${isPendingEntryAttack ? ' unit-entry-pending' : ''}${unit.silenced ? ' unit-silenced' : ''}${(unit.poisonTurns ?? 0) > 0 ? ' unit-poisoned' : ''}${unit.chainedTargetId ? ' unit-chained' : ''}`}
         disabled={disabled}
-        title={unit.ability}
-        onClick={(event) => {
+         onClick={(event) => {
           if (isOwn) {
             if (state.pendingYuno || state.selectedAttackerId === unit.id || (!canAttack(unit) && !isPlanned)) {
               setPreviewCard(unit)
@@ -1125,7 +1126,10 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
         <img className="duel-card-artwork" src={getCardArtwork(unit.kind)} alt="" />
         {hasArmorAura && <span className="duel-armor-aura" aria-hidden="true" />}
         {isCurrentTarget && <span className="duel-impact-smoke" aria-hidden="true" />}
-        <span className="duel-unit-mana">{unit.mana}</span>
+        <span className="duel-unit-mana" aria-label={`${unit.mana} de maná`}>
+          <ManaFlameIcon />
+          <strong>{unit.mana}</strong>
+        </span>
         {hasArmorAura && <span className="duel-armor-badge">ARM {armorToDisplay}</span>}
         {unit.taunt && <span className="duel-taunt">PROVOCAR</span>}
         {unit.taunt && <span className="duel-taunt-shield" aria-hidden="true" />}
@@ -1139,8 +1143,16 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
         {unit.reviveAvailable && <span className="duel-status-badge status-revive">REVIVE</span>}
         {unit.zoraWard && <span className="duel-status-badge status-ward">TRAMPA</span>}
         {isProjectedLethal && <span className="duel-lethal-skull" aria-label="Los ataques preparados derrotarán esta carta">☠</span>}
-        <strong>{unit.name}</strong>
-        <span className="duel-unit-stats"><b>{unit.attack} ATQ</b><b>{unit.currentHealth}/{unit.health} VIDA</b></span>
+        <span className="duel-unit-stats">
+          <b className="duel-attack-icon" aria-label={`${unit.attack} de ataque`}>
+            <AttackFistIcon />
+            <strong>{unit.attack}</strong>
+          </b>
+          <b className="duel-health-icon" aria-label={`${unit.currentHealth} de ${unit.health} de vida`}>
+            <HealthHeartIcon />
+            <strong>{unit.currentHealth}/{unit.health}</strong>
+          </b>
+        </span>
         {isPlanned && <span className="duel-planned-label">ATAQUE PREPARADO</span>}
       </button>
     )
@@ -1150,9 +1162,12 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
     return (
       <div className={`duel-unit duel-drop-preview kind-${card.kind}`} aria-hidden="true">
         <img className="duel-card-artwork" src={getCardArtwork(card.kind)} alt="" />
-        <span className="duel-unit-mana">{card.mana}</span>
+        <span className="duel-unit-mana" aria-label={`${card.mana} de maná`}>
+          <ManaFlameIcon />
+          <strong>{card.mana}</strong>
+        </span>
         <strong>{card.name}</strong>
-        <span className="duel-unit-stats"><b>{card.attack} ATQ</b><b>{card.health}/{card.health} VIDA</b></span>
+        <span className="duel-unit-stats"><b className="duel-attack-icon"><AttackFistIcon /><strong>{card.attack}</strong></b><b className="duel-health-icon"><HealthHeartIcon /><strong>{card.health}/{card.health}</strong></b></span>
         <span className="duel-drop-label">SOLTAR AQUÍ</span>
       </div>
     )
@@ -1365,10 +1380,9 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
             onDragEnd={() => { setDraggingCardId(null); setBoardDropActive(false); setDropInsertionIndex(null) }}
             >
               <img className="duel-card-artwork" src={getCardArtwork(card.kind)} alt="" />
-              <span className="hand-card-cost">{card.mana}</span><span className="hand-card-id">{card.displayId}</span>
-              <strong>{card.name}</strong>
-              <span className="hand-card-ability">{card.ability}</span>
-              <span className="hand-card-stats"><b>{card.attack} ATQ</b><b>{card.health} VIDA</b></span>
+              <span className="hand-card-cost" aria-label={`${card.mana} de maná`}><ManaFlameIcon /><strong>{card.mana}</strong></span><span className="hand-card-id">{card.displayId}</span>
+              <strong>{card.name.split(/[ (]/, 1)[0]}</strong>
+              <span className="hand-card-stats"><b className="duel-attack-icon"><AttackFistIcon /><strong>{card.attack}</strong></b><b className="duel-health-icon"><HealthHeartIcon /><strong>{card.health}</strong></b></span>
             </button>
           ))}
         </div>
@@ -1402,14 +1416,16 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
 
       {previewCard && (
         <div className="duel-card-preview-backdrop" onClick={() => setPreviewCard(null)}>
-          <section className={`duel-card-preview kind-${previewCard.kind}`} role="dialog" aria-modal="true" aria-label={`Carta ${previewCard.name}`} onClick={(event) => event.stopPropagation()}>
+          <section className={`duel-unit duel-card-preview kind-${previewCard.kind}`} role="dialog" aria-modal="true" aria-label={`Carta ${previewCard.name}`} onClick={(event) => event.stopPropagation()}>
             <img className="duel-card-artwork" src={getCardArtwork(previewCard.kind)} alt="" />
             <button className="duel-card-preview-close" type="button" onClick={() => setPreviewCard(null)} aria-label="Cerrar vista de carta">×</button>
-            <span className="duel-card-preview-cost">{previewCard.mana} MANÁ</span>
+            <span className="duel-unit-mana" aria-label={`${previewCard.mana} de maná`}><ManaFlameIcon /><strong>{previewCard.mana}</strong></span>
             <strong>{previewCard.name}</strong>
-            <span className="duel-card-preview-ability">{previewCard.ability}</span>
-            <span className="duel-card-preview-stats"><b>{previewCard.attack} ATQ</b><b>{previewCard.currentHealth ?? previewCard.health}/{previewCard.health} VIDA</b>{'armor' in previewCard && (previewCard.armor ?? 0) > 0 && <b>{previewCard.armor} ARM</b>}</span>
-            <small>{canPlayFromHand(previewCard) ? 'Arrástrala al tablero para jugarla' : 'No se puede jugar ahora'}</small>
+            <span className="duel-preview-ability">{previewCard.ability}</span>
+            <span className="duel-unit-stats">
+              <b className="duel-attack-icon"><AttackFistIcon /><strong>{previewCard.attack}</strong></b>
+              <b className="duel-health-icon"><HealthHeartIcon /><strong>{previewCard.currentHealth ?? previewCard.health}/{previewCard.health}</strong></b>
+            </span>
           </section>
         </div>
       )}
