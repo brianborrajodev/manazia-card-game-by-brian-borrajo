@@ -49,6 +49,7 @@ import zenonFullImage from '../assets/images/cards/zenon-100.jpg'
 import mereoleonaImage from '../assets/images/cards/mereoleona.jpg'
 import sekkeImage from '../assets/images/cards/sekke.jpg'
 import ursulaImage from '../assets/images/cards/ursula.jpg'
+import luciferoImage from '../assets/images/cards/lucifero.jpg'
 
 const cardArtwork: Record<string, string> = {
   asta: astaImage,
@@ -74,6 +75,7 @@ const cardArtwork: Record<string, string> = {
   mereoleona: mereoleonaImage,
   sekke: sekkeImage,
   ursula: ursulaImage,
+  lucifero: luciferoImage,
 }
 
 export function getCardArtwork(kind: string): string {

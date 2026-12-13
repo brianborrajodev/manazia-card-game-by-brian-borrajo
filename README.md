@@ -5,9 +5,10 @@ Manazia es un prototipo de juego de cartas 1 contra 1 inspirado en *Black Clover
 ## Estado actual
 
 - Colección de cartas con selección de mazos de **10 cartas** y mano inicial de **3**.
-- Partidas con **30 puntos de vida**, turnos de **60 segundos**, maná creciente hasta **11** y mano limitada a **9** cartas.
+- Partidas con **30 puntos de vida**, turnos de **60 segundos**, maná creciente hasta **12** y mano limitada a **9** cartas.
 - Ataques planificados contra unidades o el héroe, que se resuelven al terminar el turno.
 - Habilidades de cartas, efectos de estado, armadura, provocación y daño por agotamiento.
+- Lucifero cuesta **12 de maná**, es inmune a efectos secundarios y al entrar reduce en 2 el ataque y la vida de todos los enemigos.
 - Los mazos de invitado se guardan en `sessionStorage`; no son persistentes entre sesiones del navegador.
 - El campo de pruebas permite añadir cualquier carta sin coste a cualquiera de los dos lados, respetando el máximo de 6 unidades por lado.
 

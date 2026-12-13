@@ -61,7 +61,7 @@ function attackLimit(unit: Unit): number {
 }
 
 function hasEffectImmunity(unit: Unit): boolean {
-  return unit.kind === 'asta' || unit.kind === 'asta-adult' || unit.kind === 'asta-devil-union' || (unit.immuneTurns ?? 0) > 0
+  return unit.kind === 'asta' || unit.kind === 'asta-adult' || unit.kind === 'asta-devil-union' || unit.kind === 'lucifero' || (unit.immuneTurns ?? 0) > 0
 }
 
 function randomSample<T>(items: T[], amount: number): T[] {
@@ -132,7 +132,7 @@ function startTurn(players: [DuelPlayer, DuelPlayer], playerIndex: 0 | 1): [Duel
   const next = [...players] as [DuelPlayer, DuelPlayer]
   const player = next[playerIndex]
   const ursula = next[(1 - playerIndex) as 0 | 1].board.find((unit) => unit.kind === 'ursula' && !unit.silenced && unit.currentHealth > 0)
-  const maxMana = Math.min(11, player.maxMana + 1)
+  const maxMana = Math.min(12, player.maxMana + 1)
   const board: Unit[] = player.board.flatMap<Unit>((unit): Unit[] => {
     if ((unit.banishedTurns ?? 0) > 0) {
       const banishedTurns = unit.banishedTurns! - 1
@@ -397,6 +397,20 @@ function reduceDuel(state: DuelState, action: Action): DuelState {
     players[enemyIndex] = { ...players[enemyIndex], board: [...players[enemyIndex].board] }
     const enemies = players[enemyIndex].board.filter((unit) => (unit.banishedTurns ?? 0) <= 0)
     const randomEnemy = () => enemies[Math.floor(Math.random() * enemies.length)]
+
+    if (card.kind === 'lucifero') {
+      const affected = new Set(enemies.filter((unit) => !hasEffectImmunity(unit)).map((unit) => unit.id))
+      players[enemyIndex].board = players[enemyIndex].board.flatMap((unit) => {
+        if (!affected.has(unit.id)) return [unit]
+        return recoverOrRemove({
+          ...unit,
+          attack: Math.max(0, unit.attack - 2),
+          health: Math.max(1, unit.health - 2),
+          currentHealth: unit.currentHealth - 2,
+        })
+      })
+      return { ...state, players, selectedAttackerId: null, selectedFrom: null, message: affected.size ? `Lucifero debilita a ${affected.size} enemigo${affected.size === 1 ? '' : 's'} con −2 de ataque y vida.` : 'Lucifero entra; no hay enemigos vulnerables a su pasiva.' }
+    }
 
     if (card.kind === 'mimosa') {
       player.board = player.board.map((unit) => ({ ...unit, currentHealth: Math.min(unit.health, unit.currentHealth + 3) }))
