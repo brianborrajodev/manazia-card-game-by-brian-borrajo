@@ -1,16 +1,53 @@
+import { useRef } from 'react'
 import { Link } from 'react-router-dom'
-import modeSelectorBackground from '../assets/images/backgrounds/mode-selector-bg.jpg'
+import modeSelectorBackgroundVideo from '../assets/images/backgrounds/mode-selector-bg.mp4'
+import modeSelectorPoster from '../assets/images/backgrounds/mode-selector-bg.jpg'
+import aiModeVideo from '../assets/images/backgrounds/jugador-vs-ia.mp4'
+import aiModePoster from '../assets/images/backgrounds/jugador-vs-ia.jpg'
+import localModeVideo from '../assets/images/backgrounds/jugador-vs-jugador-page.mp4'
+import localModePoster from '../assets/images/backgrounds/jugador-vs-jugador-page.jpg'
 
 export function LobbyPage() {
+  const aiVideoRef = useRef<HTMLVideoElement>(null)
+  const localVideoRef = useRef<HTMLVideoElement>(null)
+  function playAIModeVideo() {
+    void aiVideoRef.current?.play().catch(() => undefined)
+  }
+  function stopAIModeVideo() {
+    const video = aiVideoRef.current
+    video?.pause()
+    if (video) video.currentTime = 0
+  }
+  function playLocalModeVideo() {
+    void localVideoRef.current?.play().catch(() => undefined)
+  }
+  function stopLocalModeVideo() {
+    const video = localVideoRef.current
+    video?.pause()
+    if (video) video.currentTime = 0
+  }
+
   return (
-    <main className="lobby-screen" style={{ backgroundImage: `url(${modeSelectorBackground})` }}>
+    <main className="lobby-screen">
+      <video className="lobby-background-video" src={modeSelectorBackgroundVideo} poster={modeSelectorPoster} preload="metadata" autoPlay loop muted playsInline aria-hidden="true" tabIndex={-1} />
       <div className="lobby-shade" />
       <section className="lobby-content" aria-labelledby="lobby-title">
         <h1 id="lobby-title">Elige tu duelo</h1>
         <p className="lobby-subtitle">Escoge cómo quieres librar tu próximo duelo.</p>
         <div className="mode-grid">
-          <Link className="mode-card mode-ai" to="/ai/difficulty" aria-label="Elegir modo Jugador vs IA">
-            <div className="mode-art"><span className="mode-number">01</span></div>
+          <Link
+            className="mode-card mode-ai"
+            to="/ai/difficulty"
+            aria-label="Elegir modo Jugador vs IA"
+            onPointerEnter={playAIModeVideo}
+            onPointerLeave={stopAIModeVideo}
+            onFocus={playAIModeVideo}
+            onBlur={stopAIModeVideo}
+          >
+            <div className="mode-art">
+              <video ref={aiVideoRef} className="mode-art-video" src={aiModeVideo} poster={aiModePoster} preload="none" loop muted playsInline aria-hidden="true" tabIndex={-1} />
+              <span className="mode-number">01</span>
+            </div>
             <div className="mode-copy">
               <p className="mode-kicker">Pon a prueba tu estrategia</p>
               <h2>Jugador vs IA</h2>
@@ -18,8 +55,19 @@ export function LobbyPage() {
               <span className="action-button action-primary">Jugar modo</span>
             </div>
           </Link>
-          <Link className="mode-card mode-local" to="/local/setup" aria-label="Elegir modo Jugador vs Jugador">
-            <div className="mode-art"><span className="mode-number">02</span></div>
+          <Link
+            className="mode-card mode-local"
+            to="/local/setup"
+            aria-label="Elegir modo Jugador vs Jugador"
+            onPointerEnter={playLocalModeVideo}
+            onPointerLeave={stopLocalModeVideo}
+            onFocus={playLocalModeVideo}
+            onBlur={stopLocalModeVideo}
+          >
+            <div className="mode-art">
+              <video ref={localVideoRef} className="mode-art-video" src={localModeVideo} poster={localModePoster} preload="none" loop muted playsInline aria-hidden="true" tabIndex={-1} />
+              <span className="mode-number">02</span>
+            </div>
             <div className="mode-copy">
               <p className="mode-kicker">Comparte el desafío</p>
               <h2>Jugador vs Jugador</h2>

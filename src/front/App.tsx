@@ -26,38 +26,39 @@ import './styles/App.css'
 
 type NavbarRoute = { backTo: string; backLabel: string; fixed?: boolean }
 
-function AppNavbar({ navbar }: { navbar?: NavbarRoute }) {
+function AppNavbar({ navbar, playerIndex }: { navbar?: NavbarRoute; playerIndex?: 0 | 1 }) {
   const { name } = useContext(NavbarProfileContext)
   if (!navbar) return null
   return navbar.fixed === false
-    ? <DeckBuilderNavbar backTo={navbar.backTo} backLabel={navbar.backLabel} profileName={name} />
-    : <SiteNavbar backTo={navbar.backTo} backLabel={navbar.backLabel} profileName={name} />
+    ? <DeckBuilderNavbar backTo={navbar.backTo} backLabel={navbar.backLabel} profileName={name} playerIndex={playerIndex} />
+    : <SiteNavbar backTo={navbar.backTo} backLabel={navbar.backLabel} profileName={name} playerIndex={playerIndex} />
 }
 
 export default function App() {
   const location = useLocation()
   const navbarRoutes: Record<string, NavbarRoute> = {
-    '/guest': { backTo: '/', backLabel: '← Volver' },
-    '/lobby': { backTo: '/guest', backLabel: '← Volver' },
-    '/ai/difficulty': { backTo: '/lobby', backLabel: '← Volver a modos' },
-    '/local/setup': { backTo: '/lobby', backLabel: '← Volver a modos' },
-    '/local/deck-builder': { backTo: '/local/setup', backLabel: '← Volver a nombres', fixed: false },
-    '/local/ai/deck-builder': { backTo: '/ai/difficulty', backLabel: '← Volver a dificultad', fixed: false },
-    '/local/ai/deck-confirmed': { backTo: '/local/ai/deck-builder', backLabel: '← Volver al mazo' },
-    '/local/pvp/deck-confirmed': { backTo: '/local/deck-builder', backLabel: '← Volver a los mazos' },
-    '/local/pvp/deck-edit': { backTo: '/local/pvp/deck-confirmed', backLabel: '← Volver a la confirmación', fixed: false },
+    '/guest': { backTo: '/', backLabel: 'Volver' },
+    '/lobby': { backTo: '/guest', backLabel: 'Volver' },
+    '/ai/difficulty': { backTo: '/lobby', backLabel: 'Volver a modos' },
+    '/local/setup': { backTo: '/lobby', backLabel: 'Volver a modos' },
+    '/local/deck-builder': { backTo: '/local/setup', backLabel: 'Volver a nombres', fixed: false },
+    '/local/ai/deck-builder': { backTo: '/ai/difficulty', backLabel: 'Volver a dificultad', fixed: false },
+    '/local/ai/deck-confirmed': { backTo: '/local/ai/deck-builder', backLabel: 'Volver al mazo' },
+    '/local/pvp/deck-confirmed': { backTo: '/local/deck-builder', backLabel: 'Volver a los mazos' },
+    '/local/pvp/deck-edit': { backTo: '/local/pvp/deck-confirmed', backLabel: 'Volver a la confirmación', fixed: false },
   }
   const navbar = location.pathname === '/guest/deck-builder'
-    ? { backTo: (location.state as { guestBackTo?: string } | null)?.guestBackTo ?? '/guest', backLabel: '← Volver', fixed: false }
+    ? { backTo: (location.state as { guestBackTo?: string } | null)?.guestBackTo ?? '/guest', backLabel: 'Volver', fixed: false }
       : navbarRoutes[location.pathname]
   const routeState = location.state as { playerNames?: [string, string]; playerIndex?: 0 | 1 } | null
   const selectedNavbarProfileName = location.pathname !== '/local/pvp/deck-confirmed' && location.pathname.startsWith('/local/') && routeState?.playerNames
     ? routeState.playerNames[routeState.playerIndex ?? 0]
     : 'Invitado'
+  const selectedPlayerIndex = location.pathname !== '/local/pvp/deck-confirmed' && location.pathname.startsWith('/local/') && routeState?.playerNames ? routeState.playerIndex ?? 0 : undefined
   return (
     <NavbarProfileProvider key={location.key} initialName={selectedNavbarProfileName}>
       <>
-      <AppNavbar navbar={navbar} />
+      <AppNavbar navbar={navbar} playerIndex={selectedPlayerIndex} />
       <AppRoutes pages={{
         welcome: <WelcomePage />,
         login: <LoginPage />,

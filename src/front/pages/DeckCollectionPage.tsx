@@ -36,7 +36,7 @@ export function DeckCollectionPage() {
     <main className="setup-screen deck-collection-screen relative box-border grid min-h-svh place-items-center bg-cover bg-center py-6" style={{ backgroundImage: `url(${isAI ? aiSetupBackground : localPvpBackground})` }}>
       <div className="setup-shade" />
       <section className="account-decks-panel">
-        <BackButton className="lobby-back setup-back" fallback="/lobby" label="← Volver a modos" />
+        <BackButton className="lobby-back setup-back" fallback="/lobby" label="Volver a modos" />
         <p className="eyebrow">{isAI ? 'Jugador vs IA' : 'Jugador vs Jugador'}</p>
         <h1>Mis mazos</h1>
         <p className="deck-collection-intro">Elige uno de tus mazos o pulsa un espacio vacío para crear otro. Puedes tener hasta 10.</p>

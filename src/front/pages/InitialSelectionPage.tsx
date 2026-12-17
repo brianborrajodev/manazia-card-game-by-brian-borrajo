@@ -1,4 +1,4 @@
-import { useContext, useEffect, useReducer, useRef, useState } from 'react'
+import { Fragment, useContext, useEffect, useReducer, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { InGameNavbar } from '../components/InGameNavbar'
 import { AttackFistIcon, HealthHeartIcon, ManaFlameIcon } from '../components/CardStatIcons'
@@ -424,24 +424,28 @@ export function InitialSelectionPage({ playerNames, aiDifficulty, playerDeck, pl
     navigate(guestDeckOnly ? state.guestBackTo ?? '/lobby' : pvpDeckBuilderOnly ? '/local/setup' : aiDifficulty ? '/ai/difficulty' : '/local/setup')
   }
   return (
-    <main className={`opening-screen${usesGlobalNavbar ? ' has-global-navbar' : ''}${isLocalSelection ? ' local-selection-screen' : ''}${guestDeckOnly && state.phase === 'complete' && state.guestReturnTo === '/lobby' ? ' guest-deck-complete-screen' : ''} box-border min-h-svh px-8 pb-12 text-[#f2e8d2] max-[680px]:px-4 max-[680px]:pb-8`}>
+    <main className={`opening-screen${usesGlobalNavbar ? ' has-global-navbar' : ''}${isLocalSelection ? ' local-selection-screen' : ''}${isLocalSelection && ['selection', 'handoff', 'mulligan-handoff', 'complete'].includes(state.phase) ? ' selection-flow-centered-screen' : ''}${isLocalSelection && state.phase === 'complete' ? ' ready-to-start-screen' : ''}${pvpDeckBuilderOnly && state.phase === 'deck-handoff' ? ' deck-handoff-screen' : ''}${guestDeckOnly && state.phase === 'complete' && state.guestReturnTo === '/lobby' ? ' guest-deck-complete-screen' : ''} box-border min-h-svh px-8 pb-12 text-[#f2e8d2] max-[680px]:px-4 max-[680px]:pb-8`}>
       {!usesGlobalNavbar && <InGameNavbar
         variant="preparation"
         isExit={showExitButton}
         backLabel={guestDeckOnly ? 'Volver' : pvpDeckBuilderOnly ? 'Volver a nombres' : 'Volver a modos'}
         phaseLabel={pvpDeckBuilderOnly ? 'JUGADOR VS JUGADOR' : guestDeckOnly ? state.aiDifficulty ? 'JUGADOR VS IA' : 'MAZO INICIAL DE INVITADO' : aiDifficulty ? `JUGADOR VS IA · ${aiDifficulty.toUpperCase()}` : 'JUGADOR VS JUGADOR · LOCAL'}
         profileName={!state.aiDifficulty ? state.players[state.currentPlayer].name : undefined}
-        onBack={() => showExitButton ? navigate('/lobby', { replace: true }) : goBack()}
+        playerIndex={!state.aiDifficulty ? state.currentPlayer : undefined}
+         onBack={() => showExitButton ? navigate('/lobby', { replace: true }) : goBack()}
       />}
 
       {!guestDeckOnly && !pvpDeckBuilderOnly && <>
         <section className={`hero-lives${showOnlyCurrentPlayer ? ' hero-lives-single' : ''}`} aria-label="Vida de los héroes">
           {state.players.map((player, index) => (
-            showOnlyCurrentPlayer && state.currentPlayer !== index ? null : <div className={`hero-status${state.phase !== 'complete' && state.currentPlayer === index ? ' hero-active' : ''}`} key={`hero-${index}`}>
-              <span className={`hero-portrait hero-portrait-${index}`} aria-hidden="true">{player.name.slice(0, 1).toUpperCase()}</span>
-              <span className="hero-player-name">{player.name}</span>
-              <span className="hero-health">30 <small>VIDA</small></span>
-            </div>
+            <Fragment key={`hero-${index}`}>
+              {state.phase === 'complete' && index === 1 && <span className="hero-versus" aria-hidden="true">VS</span>}
+              {showOnlyCurrentPlayer && state.currentPlayer !== index ? null : <div className={`hero-status hero-status-${index}${state.phase !== 'complete' && state.currentPlayer === index ? ' hero-active' : ''}`}>
+                <span className={`hero-portrait hero-portrait-${index}`} aria-hidden="true">{player.name.slice(0, 1).toUpperCase()}</span>
+                <span className="hero-player-name">{player.name}</span>
+                <span className="hero-health"><span className="hero-health-vital">30<small>VIDA</small></span></span>
+              </div>}
+            </Fragment>
           ))}
         </section>
       </>}
@@ -615,10 +619,7 @@ export function InitialSelectionPage({ playerNames, aiDifficulty, playerDeck, pl
             <p className="opening-eyebrow">Preparación completada</p>
             <h1>Manos listas</h1>
             <p className="opening-instructions">{state.players[0].name} y {state.players[1].name} empiezan con 3 cartas cada uno.</p>
-            <div className="opening-life-summary">
-              {state.players.map((player, index) => <p key={`life-${index}`}><strong>{player.name}</strong><span>30 <small>VIDA</small></span></p>)}
-            </div>
-            <p className="life-rule">La partida se pierde al llegar a 0 de vida.</p>
+            <p className="victory-rule"><svg className="victory-rule-icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M14 7h20v8c0 9-4.1 14-10 14s-10-5-10-14V7Zm0 4H7v4c0 6 3.1 9 9 9m18-13h7v4c0 6-3.1 9-9 9M21 29v6h-7v6h20v-6h-7v-6" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="3"/><path d="M17 10h14v5c0 7-2.8 11-7 11s-7-4-7-11v-5Z" fill="currentColor" opacity=".28"/></svg><span><strong>CONDICIÓN DE VICTORIA</strong><br />Gana quien reduzca la vida del cristal rival a 0 o menos.</span></p>
             <div className="starting-mana">
               <span className="starting-mana-gem" aria-hidden="true">1</span>
               <div><strong>Maná inicial: 1/1</strong><small>+1 de maná por turno hasta un máximo de 12/12.</small></div>
