@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import guestModalBackgroundVideo from '../assets/images/backgrounds/background-invitado-modal.mp4'
+import guestModalBackgroundVideo from '../assets/videos/backgrounds/background-invitado-modal.mp4'
 import guestModalPoster from '../assets/images/backgrounds/background-invitado-modal.jpeg'
 import { GUEST_DECKS_STORAGE_KEY } from './InitialSelectionPage'
 

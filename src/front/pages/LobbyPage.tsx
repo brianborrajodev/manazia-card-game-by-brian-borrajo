@@ -1,10 +1,10 @@
 import { useRef } from 'react'
 import { Link } from 'react-router-dom'
-import modeSelectorBackgroundVideo from '../assets/images/backgrounds/mode-selector-bg.mp4'
+import modeSelectorBackgroundVideo from '../assets/videos/backgrounds/mode-selector-bg.mp4'
 import modeSelectorPoster from '../assets/images/backgrounds/mode-selector-bg.jpg'
-import aiModeVideo from '../assets/images/backgrounds/jugador-vs-ia.mp4'
+import aiModeVideo from '../assets/videos/backgrounds/jugador-vs-ia.mp4'
 import aiModePoster from '../assets/images/backgrounds/jugador-vs-ia.jpg'
-import localModeVideo from '../assets/images/backgrounds/jugador-vs-jugador-page.mp4'
+import localModeVideo from '../assets/videos/backgrounds/jugador-vs-jugador-page.mp4'
 import localModePoster from '../assets/images/backgrounds/jugador-vs-jugador-page.jpg'
 
 export function LobbyPage() {
