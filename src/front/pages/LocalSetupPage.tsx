@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import localPvpBackgroundVideo from '../assets/images/backgrounds/jugador-vs-jugador-page.mp4'
+import localPvpBackgroundVideo from '../assets/videos/backgrounds/jugador-vs-jugador-page.mp4'
 import localPvpPoster from '../assets/images/backgrounds/jugador-vs-jugador-page.jpg'
 import playerAIcon from '../assets/images/ui/player-a.svg'
 import playerBIcon from '../assets/images/ui/player-b.svg'

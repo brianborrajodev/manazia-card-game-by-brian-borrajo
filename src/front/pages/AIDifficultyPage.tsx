@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom'
-import aiSetupBackgroundVideo from '../assets/images/backgrounds/jugador-vs-ia.mp4'
+import aiSetupBackgroundVideo from '../assets/videos/backgrounds/jugador-vs-ia.mp4'
 import aiSetupPoster from '../assets/images/backgrounds/jugador-vs-ia.jpg'
 import type { InitialCard } from './InitialSelectionPage'
 

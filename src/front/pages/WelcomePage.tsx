@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import welcomeArtwork from '../assets/images/backgrounds/manazia-login-page.jpg'
-import welcomeBackgroundVideo from '../assets/images/backgrounds/manazia-login-page.mp4'
+import welcomeBackgroundVideo from '../assets/videos/backgrounds/manazia-login-page.mp4'
 
 export function WelcomePage() {
   return (
