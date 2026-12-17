@@ -7,7 +7,8 @@ import type { AIDifficulty } from '../types/AIDifficulty'
 import { getCardArtwork } from '../utils/cardArtwork'
 import { shuffle } from '../utils/shuffle'
 import { InGameNavbar } from '../components/InGameNavbar'
-import { AttackFistIcon, HealthHeartIcon, ManaFlameIcon } from '../components/CardStatIcons'
+import { AngelHeartIcon, ArmorShieldIcon, AttackFistIcon, CurseWandIcon, FireFlameIcon, HealthHeartIcon, HourglassIcon, ImmunitySwordIcon, MantrapIcon, ManaFlameIcon, PoisonSkullIcon } from '../components/CardStatIcons'
+import { applySilence } from '../utils/cardStateEffects'
 import '../styles/LocalDuelPage.css'
 
 type Unit = InitialCard & { currentHealth: number; summoningSick: boolean; attackedThisTurn: boolean }
@@ -20,6 +21,7 @@ const MAX_HAND_SIZE = 9
 const MAX_BOARD_UNITS = 6
 type AttackOrder = { id: string; attackerId: string; attacker: Unit; targetId: string | null; target: Unit | null; deaths: DeadUnit[]; luckRoll: number; missed: boolean; from: Point; to: Point }
 type DeathRecord = { id: string; card: Unit; playerName: string; turn: number; damageReceived: number; sourceName: string }
+type EffectDeathAnimation = { card: Unit; point: Point; key: number }
 type DuelState = {
   players: [DuelPlayer, DuelPlayer]
   phase: 'turn' | 'resolving' | 'finished'
@@ -42,8 +44,8 @@ type DuelState = {
 
 type Action =
   | { type: 'TICK' }
-  | { type: 'PLAY_CARD'; cardId: string; boardIndex?: number }
-  | { type: 'ADD_TEST_CARD'; playerIndex: 0 | 1; card: InitialCard; instanceId: string }
+  | { type: 'PLAY_CARD'; cardId: string; boardIndex?: number; effectTargetId?: string }
+  | { type: 'ADD_TEST_CARD'; playerIndex: 0 | 1; card: InitialCard; instanceId: string; effectTargetId?: string }
   | { type: 'CLEAR_TEST_BOARD' }
   | { type: 'SELECT_ATTACKER'; unitId: string; from: Point }
   | { type: 'CHOOSE_TARGET'; targetId: string | null; to: Point; luckRoll: number }
@@ -76,7 +78,7 @@ function randomSample<T>(items: T[], amount: number): T[] {
 }
 
 function receiveDamage(defender: Unit, attacker: Unit, damage: number): { currentHealth: number; armor: number } {
-  const armor = defender.armor ?? 0
+  const armor = defender.silenced ? 0 : (defender.armor ?? 0)
   if ((attacker.kind === 'yami' && !attacker.silenced) || armor <= 0) {
     return { currentHealth: defender.currentHealth - damage, armor }
   }
@@ -453,7 +455,8 @@ function reduceDuel(state: DuelState, action: Action): DuelState {
       return { ...state, players, selectedAttackerId: null, selectedFrom: null, message: 'Charmy entra y da +1 de ataque a todos tus aliados.' }
     }
     if (card.kind === 'fuegoleon') {
-      const target = randomEnemy()
+      const vulnerableEnemies = enemies.filter((unit) => !hasEffectImmunity(unit))
+      const target = randomSample(vulnerableEnemies, 1)[0] ?? randomEnemy()
       const immune = target ? hasEffectImmunity(target) : false
       if (target && !immune) players[enemyIndex].board = players[enemyIndex].board.map((unit) => unit.id === target.id ? { ...unit, burnTurns: 3 } : unit)
       return { ...state, players, selectedAttackerId: null, selectedFrom: null, message: !target ? 'Fuegoleon entra, pero no hay enemigos para quemar.' : immune ? `${target.name} es inmune al fuego.` : `${target.name} queda quemado durante 3 turnos.` }
@@ -570,7 +573,9 @@ function reduceDuel(state: DuelState, action: Action): DuelState {
     }
     if (card.kind === 'grey') {
       const target = randomEnemy()
-      if (target && !hasEffectImmunity(target)) players[enemyIndex].board = players[enemyIndex].board.map((unit) => unit.id === target.id ? { ...unit, silenced: true } : unit)
+      if (target && !hasEffectImmunity(target)) {
+        players[enemyIndex].board = players[enemyIndex].board.map((unit) => unit.id === target.id ? applySilence(unit) : unit)
+      }
       return { ...state, players, selectedAttackerId: null, selectedFrom: null, message: target ? `${target.name} queda silenciado.` : 'Grey entra, pero no hay enemigos para silenciar.' }
     }
     if (card.kind === 'henry') {
@@ -593,9 +598,10 @@ function reduceDuel(state: DuelState, action: Action): DuelState {
       return { ...state, players, selectedAttackerId: null, selectedFrom: null, message: targets.length ? `${card.name} reduce en ${reduction} el ataque y la vida de ${targets.map((unit) => unit.name).join(' y ')}.` : `${card.name} entra, pero no hay enemigos vulnerables.` }
     }
     if (card.kind === 'dorothy') {
-      const targets = randomSample(enemies.filter((unit) => !hasEffectImmunity(unit)), 1)
-      if (targets.length) players[enemyIndex].board = players[enemyIndex].board.flatMap((unit) => unit.id === targets[0].id ? recoverOrRemove({ ...unit, currentHealth: 0 }) : [unit])
-      return { ...state, players, selectedAttackerId: null, selectedFrom: null, message: targets.length ? `Dorothy destruye a ${targets[0].name}.` : 'Dorothy entra, pero no hay enemigos vulnerables que destruir.' }
+      const vulnerableEnemies = enemies.filter((unit) => !hasEffectImmunity(unit))
+      const target = vulnerableEnemies.find((unit) => unit.id === action.effectTargetId) ?? randomSample(vulnerableEnemies, 1)[0]
+      if (target) players[enemyIndex].board = players[enemyIndex].board.flatMap((unit) => unit.id === target.id ? recoverOrRemove({ ...unit, currentHealth: 0 }) : [unit])
+      return { ...state, players, selectedAttackerId: null, selectedFrom: null, message: target ? `Dorothy destruye a ${target.name}.` : 'Dorothy entra, pero no hay enemigos vulnerables que destruir.' }
     }
     if (card.kind === 'yuno' || card.kind === 'yuno-adult' || card.kind === 'magna' || card.kind === 'finral') {
       if (enemies.length > 0) {
@@ -748,21 +754,27 @@ function reducer(state: DuelState, action: Action): DuelState {
   if (action.type === 'ADD_TEST_CARD' && state.developerMode && state.phase !== 'finished') {
     const player = state.players[action.playerIndex]
     if (player.board.length >= MAX_BOARD_UNITS) return { ...state, message: 'El campo admite un máximo de 6 cartas por jugador.' }
-    const players = [...state.players] as [DuelPlayer, DuelPlayer]
-    const board = [...player.board, {
+    const testCard: InitialCard = {
       ...action.card,
       id: action.instanceId,
-      currentHealth: action.card.health,
-      summoningSick: false,
-      attackedThisTurn: false,
-      attacksUsed: 0,
-      maxAttacksPerTurn: action.card.kind === 'jack' ? 2 : 1,
-      jackBonusAvailable: false,
-      langrisBoostTurns: action.card.kind === 'langris' ? 3 : undefined,
-      immuneTurns: action.card.kind === 'zagred' ? 1 : 0,
-    }]
-    players[action.playerIndex] = { ...player, board }
-    return { ...state, players, message: `${action.card.name} añadido al campo de ${player.name} sin coste.` }
+    }
+    const simulatedPlayers: [DuelPlayer, DuelPlayer] = state.players.map((candidate, index) => index === action.playerIndex
+      ? { ...candidate, board: [...candidate.board], hand: [...candidate.hand, testCard], mana: Math.max(candidate.mana, testCard.mana), maxMana: Math.max(candidate.maxMana, testCard.mana) }
+      : { ...candidate, board: [...candidate.board], hand: [...candidate.hand] }
+    ) as [DuelPlayer, DuelPlayer]
+    const simulated = reduceDuel(
+      { ...state, players: simulatedPlayers, currentPlayer: action.playerIndex, selectedAttackerId: null, selectedFrom: null, pendingYuno: false, pendingYunoUnitId: null },
+      { type: 'PLAY_CARD', cardId: action.instanceId, effectTargetId: action.effectTargetId },
+    )
+    return {
+      ...simulated,
+      currentPlayer: simulated.pendingYuno ? action.playerIndex : state.currentPlayer,
+      selectedAttackerId: null,
+      selectedFrom: null,
+      message: simulated.pendingYuno
+        ? simulated.message
+        : `${action.card.name} invocado en el campo de ${player.name}; sus efectos de entrada se activaron sin coste.`,
+    }
   }
   const next = reduceDuel(state, action)
   if (next === state) return state
@@ -815,10 +827,12 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
   const [chainPositions, setChainPositions] = useState<Record<string, { from: Point; to: Point }>>({})
   const [flight, setFlight] = useState<{ from: Point; to: Point; card: Unit; key: number } | null>(null)
   const [deathAnimationPosition, setDeathAnimationPosition] = useState<Point | null>(null)
+  const [effectDeathAnimation, setEffectDeathAnimation] = useState<EffectDeathAnimation | null>(null)
   const [entryStrike, setEntryStrike] = useState<{ from: Point; to: Point; card: Unit; failed: boolean; key: number } | null>(null)
   const [failureFlash, setFailureFlash] = useState<{ point: Point; key: number } | null>(null)
   const [healBursts, setHealBursts] = useState<Array<{ unitId: string; amount: number; point: Point; key: number }>>([])
   const [previewCard, setPreviewCard] = useState<CardPreview | null>(null)
+  const [banishingUnitId, setBanishingUnitId] = useState<string | null>(null)
   const [dismissedCapacityWarning, setDismissedCapacityWarning] = useState(0)
   const [deathPreview, setDeathPreview] = useState<DeathRecord | null>(null)
   const deathHistoryRef = useRef<HTMLDivElement>(null)
@@ -834,6 +848,7 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
   const entryStrikeIndex = useRef(0)
   const healBurstIndex = useRef(0)
   const attackFailureIndex = useRef(0)
+  const effectDeathIndex = useRef(0)
   const active = state.players[state.currentPlayer]
   const isBoardAtCapacity = active.board.length >= MAX_BOARD_UNITS
   const enemyIndex = (1 - state.currentPlayer) as 0 | 1
@@ -1024,6 +1039,19 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
     setEntryStrike(null)
   }
 
+  function startEffectDeathAnimation(target: Unit) {
+    const element = units.current.get(target.id)
+    if (!element) return
+    const point = center(element)
+    if (!point) return
+    effectDeathIndex.current += 1
+    setEffectDeathAnimation({
+      card: target,
+      point,
+      key: effectDeathIndex.current,
+    })
+  }
+
   function playCard(card: InitialCard, boardIndex?: number) {
     if (card.kind === 'mimosa' && active.board.length < MAX_BOARD_UNITS) {
       const bursts = active.board.flatMap((unit) => {
@@ -1035,7 +1063,21 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
       })
       setHealBursts((previous) => [...previous, ...bursts])
     }
-    dispatch({ type: 'PLAY_CARD', cardId: card.id, boardIndex })
+    const effectTarget = card.kind === 'dorothy' && canPlayFromHand(card) && active.board.length < MAX_BOARD_UNITS
+      ? randomSample(enemy.board.filter((unit) => (unit.banishedTurns ?? 0) <= 0 && !hasEffectImmunity(unit)), 1)[0]
+      : undefined
+    if (effectTarget) startEffectDeathAnimation(effectTarget)
+    dispatch({ type: 'PLAY_CARD', cardId: card.id, boardIndex, effectTargetId: effectTarget?.id })
+  }
+
+  function addDeveloperTestCard(card: InitialCard, playerIndex: 0 | 1) {
+    const opponentIndex = (1 - playerIndex) as 0 | 1
+    const effectTarget = card.kind === 'dorothy'
+      ? randomSample(state.players[opponentIndex].board.filter((unit) => (unit.banishedTurns ?? 0) <= 0 && !hasEffectImmunity(unit)), 1)[0]
+      : undefined
+    if (effectTarget) startEffectDeathAnimation(effectTarget)
+    const instanceId = `test-${playerIndex === 0 ? 'lower' : 'upper'}-${Date.now()}-${Math.random().toString(36).slice(2)}`
+    dispatch({ type: 'ADD_TEST_CARD', playerIndex, card, instanceId, effectTargetId: effectTarget?.id })
   }
 
   function canPlayFromHand(card: InitialCard): boolean {
@@ -1067,6 +1109,7 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
   }
 
   function renderUnit(unit: Unit, isOwn: boolean) {
+    const isBanishing = banishingUnitId === unit.id
     const isSelected = state.selectedAttackerId === unit.id
     const isPlanned = state.attacks.some((attack) => attack.attackerId === unit.id)
     const isCurrentAttacker = state.phase === 'resolving' && currentOrder?.attackerId === unit.id
@@ -1095,7 +1138,7 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
         return projectedTarget.currentHealth <= 0
       })
     const canTarget = !isOwn && !isProjectedLethal && (state.pendingYuno || Boolean(state.selectedAttackerId))
-    const disabled = state.phase !== 'turn' || isAiTurn
+    const disabled = state.phase !== 'turn' || isAiTurn || Boolean(banishingUnitId)
       || (!isOwn && isProjectedLethal && (state.pendingYuno || Boolean(state.selectedAttackerId)))
       || (!isOwn && !state.pendingYuno && Boolean(state.selectedAttackerId) && taunts.length > 0 && !unit.taunt)
     return (
@@ -1103,8 +1146,13 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
         ref={(element) => { if (element) units.current.set(unit.id, element); else units.current.delete(unit.id) }}
         key={unit.id}
         type="button"
-        className={`duel-unit kind-${unit.kind}${canAttack(unit) && isOwn ? ' unit-ready' : ''}${isSelected ? ' unit-selected' : ''}${isPlanned ? ' unit-planned' : ''}${canTarget ? ' unit-targetable' : ''}${isCurrentAttacker ? ' unit-attacking' : ''}${isCurrentTarget ? ' unit-hit' : ''}${isCurrentDeath ? ' unit-doomed' : ''}${hasArmorAura ? ' unit-armored' : ''}${isShieldBreaking ? ' unit-shield-breaking' : ''}${isPendingEntryAttack ? ' unit-entry-pending' : ''}${unit.silenced ? ' unit-silenced' : ''}${(unit.poisonTurns ?? 0) > 0 ? ' unit-poisoned' : ''}${unit.chainedTargetId ? ' unit-chained' : ''}`}
+         className={`duel-unit kind-${unit.kind}${unit.taunt ? ' unit-taunt' : ''}${canAttack(unit) && isOwn ? ' unit-ready' : ''}${isSelected ? ' unit-selected' : ''}${isPlanned ? ' unit-planned' : ''}${canTarget ? ' unit-targetable' : ''}${isCurrentAttacker ? ' unit-attacking' : ''}${isCurrentTarget ? ' unit-hit' : ''}${isCurrentDeath ? ' unit-doomed' : ''}${hasArmorAura ? ' unit-armored' : ''}${isShieldBreaking ? ' unit-shield-breaking' : ''}${isPendingEntryAttack ? ' unit-entry-pending' : ''}${unit.silenced ? ' unit-silenced' : ''}${(unit.poisonTurns ?? 0) > 0 ? ' unit-poisoned' : ''}${(unit.burnTurns ?? 0) > 0 ? ' unit-burned' : ''}${(unit.rootedTurns ?? 0) > 0 ? ' unit-rooted' : ''}${(unit.frozenTurns ?? 0) > 0 ? ' unit-frozen' : ''}${hasEffectImmunity(unit) ? ' unit-immune' : ''}${unit.chainedTargetId ? ' unit-chained' : ''}${isBanishing ? ' unit-banishing' : ''}`}
         disabled={disabled}
+        onAnimationEnd={(event) => {
+          if (event.target !== event.currentTarget || event.animationName !== 'banish-collapse' || !isBanishing) return
+          dispatch({ type: 'YUNO_TARGET', targetId: unit.id, effect: 'finral' })
+          setBanishingUnitId(null)
+        }}
          onClick={(event) => {
           if (isOwn) {
             if (state.pendingYuno || state.selectedAttackerId === unit.id || (!canAttack(unit) && !isPlanned)) {
@@ -1115,33 +1163,80 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
             dispatch({ type: 'SELECT_ATTACKER', unitId: unit.id, from: pointFrom(event.currentTarget) })
           }
           else if (state.pendingYuno) {
-            animateEntryAttack(unit, event.currentTarget)
             const source = active.board.find((item) => item.id === state.pendingYunoUnitId)
-            dispatch({ type: 'YUNO_TARGET', targetId: unit.id, effect: source?.kind === 'magna' ? 'magna' : source?.kind === 'finral' ? 'finral' : 'damage' })
+            if (source?.kind === 'finral' && !hasEffectImmunity(unit)) {
+              setBanishingUnitId(unit.id)
+            } else {
+              animateEntryAttack(unit, event.currentTarget)
+              dispatch({ type: 'YUNO_TARGET', targetId: unit.id, effect: source?.kind === 'magna' ? 'magna' : source?.kind === 'finral' ? 'finral' : 'damage' })
+            }
           }
           else if (state.selectedAttackerId) dispatch({ type: 'CHOOSE_TARGET', targetId: unit.id, to: pointFrom(event.currentTarget), luckRoll: Math.random() })
           else setPreviewCard(unit)
         }}
       >
         <img className="duel-card-artwork" src={getCardArtwork(unit.kind)} alt="" />
+        {unit.taunt && <span className="duel-taunt-frame" aria-hidden="true" />}
         {hasArmorAura && <span className="duel-armor-aura" aria-hidden="true" />}
         {isCurrentTarget && <span className="duel-impact-smoke" aria-hidden="true" />}
         <span className="duel-unit-mana" aria-label={`${unit.mana} de maná`}>
           <ManaFlameIcon />
           <strong>{unit.mana}</strong>
         </span>
-        {hasArmorAura && <span className="duel-armor-badge">ARM {armorToDisplay}</span>}
-        {unit.taunt && <span className="duel-taunt">PROVOCAR</span>}
-        {unit.taunt && <span className="duel-taunt-shield" aria-hidden="true" />}
-        {unit.silenced && <span className="duel-status-badge">SILENCIADO</span>}
-        {(unit.poisonTurns ?? 0) > 0 && <span className="duel-status-badge status-poison">VENENO {unit.poisonTurns}</span>}
-        {(unit.burnTurns ?? 0) > 0 && <span className="duel-status-badge status-burn">QUEMADO {unit.burnTurns}</span>}
-        {(unit.rootedTurns ?? 0) > 0 && <span className="duel-status-badge status-root">ENRAIZADO</span>}
-        {(unit.frozenTurns ?? 0) > 0 && <span className="duel-status-badge status-freeze">CONGELADO</span>}
-        {(unit.immuneTurns ?? 0) > 0 && <span className="duel-status-badge status-freeze">INMUNE</span>}
+        {hasArmorAura && <span className="duel-armor-badge" aria-label={`${armorToDisplay} de armadura`}><ArmorShieldIcon /><strong>{armorToDisplay}</strong></span>}
+        {unit.silenced && <span className="duel-silenced-icon" role="img" aria-label="Carta silenciada">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 9v6h4l5 4V5L7 9H3Z" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" /><path d="m16 9 5 6m0-6-5 6" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" /></svg>
+        </span>}
+        {(unit.poisonTurns ?? 0) > 0 && <span className="duel-poison-river" aria-hidden="true" />}
+        {(unit.poisonTurns ?? 0) > 0 && (
+          <span className="duel-poison-counter" aria-label={`Veneno: ${unit.poisonTurns} turnos`}>
+            <PoisonSkullIcon />
+            <strong>{unit.poisonTurns}</strong>
+          </span>
+        )}
+        {(unit.burnTurns ?? 0) > 0 && <span className="duel-burn-flames" aria-hidden="true" />}
+        {(unit.burnTurns ?? 0) > 0 && (
+          <span className="duel-burn-counter" aria-label={`Quemado: ${unit.burnTurns} turnos`}>
+            <FireFlameIcon />
+            <strong>{unit.burnTurns}</strong>
+          </span>
+        )}
+        {(unit.rootedTurns ?? 0) > 0 && <span className="duel-root-vines" aria-hidden="true" />}
+        {(unit.rootedTurns ?? 0) > 0 && (
+          <span className="duel-root-counter" aria-label={`Enraizado: ${unit.rootedTurns} turnos`}>
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M12 22V10M12 14c-3.8-1.1-6-3.4-7-7 4.1.2 7 2.2 8.2 6M12 17c3.5-1.1 5.7-3.3 6.8-7-3.9.2-6.7 2.2-7.8 5.9M12 10C9.8 7.7 9.1 5.2 9.8 2c3 1.2 4.4 3.5 3.9 6.7" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <strong>{unit.rootedTurns}</strong>
+          </span>
+        )}
+        {unit.cursedByUrsulaId && (
+          <span className="duel-curse-icon" role="img" aria-label="Carta maldita por Ursula">
+            <CurseWandIcon />
+          </span>
+        )}
+        {(unit.frozenTurns ?? 0) > 0 && (
+          <span className="duel-frozen-counter" aria-label={`Congelado: ${unit.frozenTurns} turnos`}>
+            <HourglassIcon />
+            <strong>{unit.frozenTurns}</strong>
+          </span>
+        )}
+        {hasEffectImmunity(unit) && (
+          <span className="duel-immunity-icon" role="img" aria-label="Carta inmune a efectos">
+            <ImmunitySwordIcon />
+          </span>
+        )}
         {unit.kind === 'langris' && (unit.langrisBoostTurns ?? 0) > 0 && <span className="duel-status-badge status-langris">+1 ATQ · {unit.langrisBoostTurns}</span>}
-        {unit.reviveAvailable && <span className="duel-status-badge status-revive">REVIVE</span>}
-        {unit.zoraWard && <span className="duel-status-badge status-ward">TRAMPA</span>}
+        {unit.reviveAvailable && !unit.revived && (
+          <span className="duel-revive-icon" role="img" aria-label="Resurrección disponible">
+            <AngelHeartIcon />
+          </span>
+        )}
+        {unit.zoraWard && (
+          <span className="duel-trap-icon" role="img" aria-label="Trampa lista para anular el próximo ataque">
+            <MantrapIcon />
+          </span>
+        )}
         {isProjectedLethal && <span className="duel-lethal-skull" aria-label="Los ataques preparados derrotarán esta carta">☠</span>}
         <span className="duel-unit-stats">
           <b className="duel-attack-icon" aria-label={`${unit.attack} de ataque`}>
@@ -1405,8 +1500,8 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
                 <article className="developer-test-card-option" key={card.id}>
                   <img src={getCardArtwork(card.kind)} alt="" />
                   <div className="developer-test-card-copy"><strong>{card.name}</strong><small>{card.mana} maná · {card.attack} ATQ · {card.health} VIDA</small></div>
-                  <button type="button" onClick={() => dispatch({ type: 'ADD_TEST_CARD', playerIndex: 1, card, instanceId: `test-upper-${Date.now()}-${Math.random().toString(36).slice(2)}` })}>Arriba</button>
-                  <button type="button" onClick={() => dispatch({ type: 'ADD_TEST_CARD', playerIndex: 0, card, instanceId: `test-lower-${Date.now()}-${Math.random().toString(36).slice(2)}` })}>Abajo</button>
+                  <button type="button" onClick={() => addDeveloperTestCard(card, 1)}>Arriba</button>
+                  <button type="button" onClick={() => addDeveloperTestCard(card, 0)}>Abajo</button>
                 </article>
               ))}
               {!developerTestCards.length && <p className="developer-card-empty">No hay cartas con ese nombre.</p>}
@@ -1428,6 +1523,24 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
               <b className="duel-health-icon"><HealthHeartIcon /><strong>{previewCard.currentHealth ?? previewCard.health}/{previewCard.health}</strong></b>
             </span>
           </section>
+        </div>
+      )}
+
+      {effectDeathAnimation && (
+        <div
+          key={`effect-death-${effectDeathAnimation.key}`}
+          className="duel-death-break"
+          style={{ left: effectDeathAnimation.point.x, top: effectDeathAnimation.point.y }}
+          onAnimationEnd={(event) => {
+            if (event.target === event.currentTarget && event.animationName === 'death-break-reveal') {
+              setEffectDeathAnimation(null)
+            }
+          }}
+          aria-hidden="true"
+        >
+          <span className="duel-death-half death-upper"><img src={getCardArtwork(effectDeathAnimation.card.kind)} alt="" /></span>
+          <span className="duel-death-half death-lower"><img src={getCardArtwork(effectDeathAnimation.card.kind)} alt="" /></span>
+          <span className="duel-death-crack" />
         </div>
       )}
 
