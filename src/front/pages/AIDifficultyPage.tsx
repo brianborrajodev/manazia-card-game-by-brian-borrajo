@@ -1,12 +1,14 @@
 import { Link, useLocation } from 'react-router-dom'
-import aiSetupBackground from '../assets/images/backgrounds/jugador-vs-ia.jpg'
+import aiSetupBackgroundVideo from '../assets/images/backgrounds/jugador-vs-ia.mp4'
+import aiSetupPoster from '../assets/images/backgrounds/jugador-vs-ia.jpg'
 import type { InitialCard } from './InitialSelectionPage'
 
 export function AIDifficultyPage() {
   const location = useLocation()
   const state = location.state as { playerDeck?: InitialCard[] } | null
   return (
-    <main className="setup-screen relative box-border grid min-h-svh place-items-center bg-cover bg-center py-6" style={{ backgroundImage: `url(${aiSetupBackground})` }}>
+    <main className="setup-screen relative box-border grid min-h-svh place-items-center overflow-hidden bg-cover bg-center py-6">
+      <video className="setup-background-video" src={aiSetupBackgroundVideo} poster={aiSetupPoster} preload="metadata" autoPlay loop muted playsInline aria-hidden="true" tabIndex={-1} />
       <div className="setup-shade" />
       <section className="setup-card difficulty-card">
         <p className="eyebrow">Jugador vs IA</p>

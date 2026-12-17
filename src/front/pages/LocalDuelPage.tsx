@@ -1224,6 +1224,7 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
       <InGameNavbar
         variant="duel"
         profileName={developerMode ? 'Invitado' : !state.aiDifficulty ? state.players[state.currentPlayer].name : undefined}
+        playerIndex={!developerMode && !state.aiDifficulty ? state.currentPlayer : undefined}
         onExit={() => navigate('/lobby', { replace: true })}
       />
 

@@ -38,8 +38,26 @@
 }
 .duel-capacity-notice-overlay { position: fixed; z-index: 120; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / 28%); pointer-events: none; animation: duel-capacity-notice-fade 3s ease forwards; }
 .duel-capacity-notice { max-width: min(90vw, 480px); padding: 22px 30px; color: #fff1e8; background: linear-gradient(145deg, #421a1d, #171012); border: 1px solid #ec7772; border-radius: 5px; box-shadow: inset 0 1px rgb(255 220 215 / 12%), 0 0 28px rgb(198 48 48 / 42%), 0 12px 36px rgb(0 0 0 / 65%); font-family: 'Cinzel', Georgia, serif; font-size: clamp(16px, 2vw, 22px); font-weight: 600; line-height: 1.45; text-align: center; }
+.duel-surrender-backdrop { position: fixed; z-index: 200; inset: 0; display: grid; place-items: center; padding: 20px; background: rgb(0 0 0 / 76%); backdrop-filter: blur(5px); }
+.duel-surrender-dialog { width: min(100%, 440px); box-sizing: border-box; padding: 30px; color: #eee3d0; background: linear-gradient(145deg, #29211d, #111314 72%); border: 1px solid #a34e4d; border-radius: 5px; box-shadow: inset 0 1px rgb(255 225 218 / 9%), 0 0 30px rgb(111 39 39 / 34%), 0 18px 50px rgb(0 0 0 / 72%); text-align: center; }
+.duel-surrender-eyebrow { margin: 0 0 8px; color: #d58a79; font: 600 10px 'Cinzel', Georgia, serif; letter-spacing: .14em; text-transform: uppercase; }
+.duel-surrender-dialog h2 { margin: 0; color: #f3dfc5; font: 600 clamp(20px, 4vw, 26px) 'Cinzel', Georgia, serif; }
+.duel-surrender-dialog > p:last-of-type { margin: 14px 0 24px; color: #c5b9a9; font-size: 13px; line-height: 1.65; }
+.duel-surrender-actions { display: flex; justify-content: center; gap: 10px; }
+.duel-surrender-actions button { min-height: 40px; padding: 0 16px; border-radius: 3px; cursor: pointer; font: 600 11px 'Cinzel', Georgia, serif; letter-spacing: .035em; transition: transform .18s ease, background .18s ease, border-color .18s ease; }
+.duel-surrender-actions button:hover { transform: translateY(-1px); }
+.duel-surrender-cancel { color: #e2d1b1; background: linear-gradient(180deg, #4b4030, #28231d); border: 1px solid #92744a; }
+.duel-surrender-cancel:hover { background: linear-gradient(180deg, #66543b, #342b20); border-color: #c39c5b; }
+.duel-surrender-confirm { color: #fff0e8; background: linear-gradient(180deg, #973030, #3a1415); border: 1px solid #a34e4d; }
+.duel-surrender-confirm:hover { background: linear-gradient(180deg, #b74742, #541d1c); border-color: #e17a72; }
+.duel-surrender-actions button:focus-visible { outline: 2px solid #e5bd73; outline-offset: 3px; }
 .duel-header { overflow: hidden; border-bottom: 1px solid #57472d; }
 .duel-exit { display: inline-flex; width: fit-content; min-height: 36px; align-items: center; justify-self: start; padding: 0 13px; color: #f0c5c3; background: linear-gradient(180deg, rgb(111 39 39 / 58%), rgb(39 16 18 / 88%)); border: 1px solid #a34e4d; border-radius: 3px; box-shadow: inset 0 1px rgb(255 225 218 / 9%), 0 3px 10px rgb(0 0 0 / 28%); font-family: 'Cinzel', Georgia, serif; font-size: 11px; letter-spacing: .04em; text-decoration: none; white-space: nowrap; transition: color .18s ease, background .18s ease, border-color .18s ease, transform .18s ease; }
+.duel-exit-controls { display: flex; align-items: center; gap: 8px; }
+.duel-sound-toggle { display: inline-grid; width: 36px; height: 36px; flex: 0 0 36px; place-items: center; padding: 0; color: #d6dcde; background: linear-gradient(180deg, rgb(74 82 84 / 88%), rgb(31 36 38 / 96%)); border: 1px solid #788184; border-radius: 3px; box-shadow: inset 0 1px rgb(255 255 255 / 9%), 0 3px 10px rgb(0 0 0 / 28%); cursor: pointer; transition: color .18s ease, background .18s ease, border-color .18s ease, transform .18s ease; }
+.duel-sound-toggle:hover { color: #fff; background: linear-gradient(180deg, #626d70, #373f41); border-color: #aab4b7; transform: translateY(-1px); }
+.duel-sound-toggle.is-muted { color: #ffaaa3; background: linear-gradient(180deg, rgb(111 39 39 / 58%), rgb(39 16 18 / 88%)); border-color: #a34e4d; }
+.duel-sound-toggle svg { width: 19px; height: 19px; }
 .duel-exit:hover { color: #fff0e8; background: linear-gradient(180deg, rgb(151 48 48 / 72%), rgb(58 20 21 / 94%)); border-color: #e17a72; transform: translateY(-1px); }
 .duel-exit:focus-visible { outline: 2px solid #e17a72; outline-offset: 3px; }
 .duel-exit-icon { display: inline-grid; width: 17px; height: 17px; flex: 0 0 17px; place-items: center; margin-right: 7px; color: #fff1ec; background: #a84948; border: 1px solid #d27a70; border-radius: 2px; font: 600 11px/1 'Cinzel', Georgia, serif; }

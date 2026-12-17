@@ -5,7 +5,7 @@ import welcomeBackgroundVideo from '../assets/images/backgrounds/manazia-login-p
 export function WelcomePage() {
   return (
     <main className="welcome-screen relative grid min-h-svh place-items-center overflow-hidden bg-[#090b0d] bg-cover bg-center text-[#eee8da]" style={{ backgroundImage: `url(${welcomeArtwork})` }}>
-      <video className="welcome-background-video" src={welcomeBackgroundVideo} poster={welcomeArtwork} autoPlay muted loop playsInline aria-hidden="true" />
+      <video className="welcome-background-video" src={welcomeBackgroundVideo} poster={welcomeArtwork} preload="metadata" autoPlay muted loop playsInline aria-hidden="true" />
       <div className="welcome-vignette" />
       <section className="welcome-content" aria-labelledby="brand-title">
         <p className="eyebrow">Un juego de cartas y destino</p>

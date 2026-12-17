@@ -4,6 +4,14 @@
     linear-gradient(145deg, #111719, #090d10 52%, #17100e);
 }
 .opening-screen.has-global-navbar { overflow-x: clip; padding-top: 78px; }
+.deck-handoff-screen { display: flex; flex-direction: column; }
+.deck-handoff-screen > .handoff-panel { margin: auto; }
+.selection-flow-centered-screen { display: flex; flex-direction: column; align-items: center; }
+.selection-flow-centered-screen > .opening-header,
+.selection-flow-centered-screen > .hero-lives { flex: 0 0 auto; }
+.selection-flow-centered-screen > .opening-header { width: 100%; }
+.selection-flow-centered-screen > .hero-lives { justify-content: center; gap: clamp(24px, 5vw, 64px); }
+.selection-flow-centered-screen > .opening-content { margin: auto; }
 
 @media (min-width: 761px) {
   .local-selection-screen {
@@ -44,7 +52,7 @@
 }
 .opening-back,
 .opening-phase-label { color: #c6b99f; font-size: 12px; text-decoration: none; }
-.opening-back-button { justify-self: start; min-height: 36px; padding: 0 13px; color: #e2d1b1; background: linear-gradient(180deg, rgb(91 69 37 / 48%), rgb(27 24 20 / 82%)); border: 1px solid rgb(188 150 91 / 66%); border-radius: 3px; box-shadow: inset 0 1px rgb(255 231 184 / 9%), 0 3px 10px rgb(0 0 0 / 24%); cursor: pointer; font: 600 11px 'Cinzel', Georgia, serif; letter-spacing: .04em; text-align: left; transition: color .18s ease, border-color .18s ease, background .18s ease, transform .18s ease; }
+.opening-back-button { display: inline-flex; align-items: center; gap: 7px; justify-self: start; min-height: 36px; padding: 0 13px; color: #e2d1b1; background: linear-gradient(180deg, rgb(91 69 37 / 48%), rgb(27 24 20 / 82%)); border: 1px solid rgb(188 150 91 / 66%); border-radius: 3px; box-shadow: inset 0 1px rgb(255 231 184 / 9%), 0 3px 10px rgb(0 0 0 / 24%); cursor: pointer; font: 600 11px 'Cinzel', Georgia, serif; letter-spacing: .04em; text-align: left; transition: color .18s ease, border-color .18s ease, background .18s ease, transform .18s ease; }
 .opening-back-button:hover { color: #ffe0a0; background: linear-gradient(180deg, rgb(126 91 39 / 62%), rgb(43 33 22 / 92%)); border-color: #e0b86f; transform: translateY(-1px); }
 .opening-back-button:focus-visible { outline: 2px solid #e5bd73; outline-offset: 3px; }
 .opening-back-button.opening-exit-button { color: #f0c5c3; background: linear-gradient(180deg, rgb(111 39 39 / 58%), rgb(39 16 18 / 88%)); border-color: #a34e4d; font-family: 'Cinzel', Georgia, serif; }
@@ -55,6 +63,7 @@
 .opening-brand .asta-sword-manazia-logo { width: 240px; height: 66px; }
 .opening-phase-label { justify-self: end; color: #c69b5b; letter-spacing: .15em; }
 .opening-navbar-account { display: flex; align-items: center; justify-self: end; gap: 14px; }
+.opening-navbar-account > .guest-profile-wrap { margin-left: 25px; }
 
 .hero-lives {
   display: flex;
@@ -74,6 +83,7 @@
   transition: border-color .2s, box-shadow .2s;
 }
 .hero-status.hero-active { border-color: #c8984e; box-shadow: 0 0 18px rgb(201 146 60 / 14%); }
+.hero-versus { align-self: center; flex: 0 0 auto; color: #e7bd58; font-family: 'Cinzel', Georgia, serif; font-size: clamp(16px, 2vw, 23px); font-weight: 800; letter-spacing: .12em; text-shadow: 0 0 9px rgb(231 189 88 / 45%), 0 2px 4px #000; }
 .hero-portrait {
   display: grid;
   width: 42px;
@@ -90,22 +100,23 @@
 .hero-portrait-1 { color: #d5dff1; background: radial-gradient(circle at 35% 30%, #394b5e, #101518 72%); border-color: #728396; }
 .hero-player-name { overflow: hidden; flex: 1; color: #e8ddc8; font-family: 'Cinzel', Georgia, serif; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
 .hero-health {
+  position: relative;
   display: grid;
   width: 58px;
   height: 48px;
   flex: 0 0 58px;
-  place-content: center;
-  color: #fff2de;
-  background: radial-gradient(circle at 38% 25%, #bd5143, #651e1c 76%);
-  border: 2px solid #d6b372;
-  border-radius: 50%;
-  box-shadow: 0 0 12px rgb(164 52 41 / 27%);
-  font-size: 18px;
-  font-weight: 800;
-  text-align: center;
+  place-items: center;
 }
-.hero-health small { color: #f4c8b8; font-size: 7px; letter-spacing: .12em; }
+.hero-health::before { position: absolute; inset: 0; background: url('../assets/images/ui/crystal-mana.png') center / 145% 125% no-repeat; content: ''; filter: drop-shadow(0 0 5px rgb(119 205 255 / 42%)); }
+.hero-status-1 .hero-health::before { filter: hue-rotate(145deg) drop-shadow(0 0 5px rgb(255 83 83 / 55%)); }
+.hero-health-vital { position: relative; z-index: 1; display: grid; min-width: 40px; justify-items: center; padding: 3px 4px; color: #fff; background: rgb(12 25 43 / 88%); border: 1px solid rgb(224 239 255 / 75%); border-radius: 4px; box-shadow: 0 1px 4px rgb(0 0 0 / 75%); font-size: 17px; font-weight: 900; line-height: 1; }
+.hero-health-vital small { color: #e8f3ff; font-size: 7px; letter-spacing: .1em; }
+.hero-status-1 .hero-health-vital { background: rgb(72 15 21 / 90%); border-color: rgb(255 205 205 / 82%); }
+.hero-status-1 .hero-health-vital small { color: #ffe3e3; }
 .life-rule { margin: 14px auto 0; color: #bcae96; font-size: 12px; text-align: center; }
+.victory-rule { display: flex; width: min(100%, 430px); align-items: center; justify-content: flex-start; gap: 14px; box-sizing: border-box; margin: 14px auto 16px; padding: 11px 16px; color: #e5d6bb; background: linear-gradient(110deg, rgb(55 39 19 / 68%), rgb(22 19 15 / 82%)); border: 1px solid rgb(199 157 92 / 58%); box-shadow: inset 0 1px rgb(255 226 163 / 6%), 0 5px 18px rgb(0 0 0 / 20%); font-size: 12px; line-height: 1.55; text-align: left; }
+.victory-rule strong { color: #e5bd73; font-size: 9px; letter-spacing: .14em; }
+.victory-rule-icon { width: 38px; height: 38px; flex: 0 0 38px; color: #edc15f; filter: drop-shadow(0 0 5px rgb(237 193 95 / 35%)); }
 
 .opening-content { width: min(100%, 1000px); margin: 38px auto 0; text-align: center; }
 .opening-eyebrow { margin: 0 0 8px; color: #c9a767; font-size: 10px; font-weight: 700; letter-spacing: .25em; text-transform: uppercase; }
@@ -417,3 +428,11 @@
    .opening-card { --opening-name-font-size: 9px; }
   .opening-ability { font-size: 7px; }
 }
+
+.local-selection-screen.selection-flow-centered-screen > .opening-content { margin-top: auto; margin-bottom: auto; }
+.local-selection-screen.selection-flow-centered-screen:not(.ready-to-start-screen) > .hero-lives { margin-top: clamp(28px, 5vh, 52px); transform: translateY(clamp(16px, 2.5vh, 28px)); }
+.ready-to-start-screen > .hero-lives { margin-top: clamp(28px, 5vh, 52px); transform: translateY(clamp(16px, 2.5vh, 28px)); }
+.ready-to-start-screen > .hero-lives { gap: clamp(12px, 2vw, 28px); }
+.local-selection-screen.selection-flow-centered-screen.ready-to-start-screen > .opening-content { margin-top: clamp(40px, 5vh, 60px); margin-bottom: auto; }
+.ready-to-start-screen .opening-eyebrow { margin-bottom: 5px; font-size: clamp(28px, 4vw, 38px); letter-spacing: .08em; }
+.ready-to-start-screen .opening-content h1 { font-size: clamp(22px, 3vw, 30px); }
