@@ -4,7 +4,7 @@
 }
 .duel-screen.is-paused * { animation-play-state: paused !important; }
 .duel-screen.is-paused .duel-resume-countdown-number { animation-play-state: running !important; }
-.duel-arrows { position: fixed; z-index: 20; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.duel-arrows { position: fixed; z-index: 21; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .duel-arrows marker path { fill: #ffc45f; }
 .planned-arrow { stroke: #ffcf69; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 12 7; filter: drop-shadow(0 0 5px #e99334); animation: arrow-energy-flow .65s linear infinite, arrow-pulse 1.1s ease-in-out infinite alternate; }
 .magna-chain-link { stroke: #55cfff; stroke-width: 4; stroke-dasharray: 7 5; filter: drop-shadow(0 0 7px #21aaff); animation: chain-energy .55s linear infinite; }
@@ -381,7 +381,6 @@
 .status-root { color: #e6c5ff; background: #3c2452e8; border-color: #c692ef; }
 .status-burn { color: #ffd7a0; background: #552c1de8; border-color: #ff9c52; }
 .status-freeze { color: #d4f5ff; background: #143f55e8; border-color: #84dfff; }
-.status-langris { color: #fff0b5; background: #52431ee8; border-color: #ffe287; }
 .status-revive { color: #fff2ad; background: #54421ce8; border-color: #ffdf71; }
 .status-ward { color: #ffd2c2; background: #542a25e8; border-color: #ff9278; }
 .duel-unit.duel-drop-preview { z-index: 5; opacity: .38; filter: saturate(1.25) brightness(1.15); border: 2px dashed #9ffff5; box-shadow: 0 0 20px rgb(83 241 225 / 48%); cursor: copy; animation: drop-preview-glow .8s ease-in-out infinite alternate; }
