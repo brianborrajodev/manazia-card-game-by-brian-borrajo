@@ -1,9 +1,12 @@
 # Manazia
 
-Manazia es un prototipo de juego de cartas 1 contra 1 inspirado en *Black Clover*. Actualmente permite jugar contra una IA (con dificultad seleccionable), en PvP local compartiendo un dispositivo y en un campo de pruebas para desarrolladores. La autenticación y el multijugador en línea todavía no están implementados; la pantalla de acceso es solo una maqueta.
+Manazia es un prototipo de juego de cartas 1 contra 1 inspirado en *Black Clover*. Por ahora, el juego es **solo offline**: permite jugar contra una IA (con dificultad seleccionable), en PvP local compartiendo un dispositivo y en un campo de pruebas para desarrolladores.
+
+El modo online, junto con el inicio de sesión y el registro, no estará disponible hasta futuras actualizaciones, según el apoyo que reciba el proyecto. La pantalla de acceso que aparece en la aplicación es solo una maqueta informativa.
 
 ## Estado actual
 
+- **Solo offline por ahora**: no hay modo online, cuentas reales, inicio de sesión ni registro disponibles. Estas funciones quedan pendientes para futuras actualizaciones, según el apoyo que reciba el proyecto.
 - Colección de cartas con selección de mazos de **10 cartas** y mano inicial de **3**.
 - Partidas con **30 puntos de vida**, turnos de **60 segundos**, maná creciente hasta **12** y mano limitada a **9** cartas.
 - Ataques planificados contra unidades o el héroe, que se resuelven al terminar el turno.
@@ -54,4 +57,4 @@ Vite queda disponible en [http://localhost:5173](http://localhost:5173). Detén 
 - `docs/design/`: diseño SVG de Figma; `src/front/assets/images/backgrounds/`: fondos rasterizados de la aplicación; `docs/database/`: propuesta de esquema de datos, no conectada a un backend.
 - `docs/adr/`: decisiones de arquitectura aceptadas.
 
-Las decisiones que condicionan cambios futuros están resumidas en [`AGENTS.md`](AGENTS.md). No hay actualmente un servidor, persistencia de cuentas ni lógica de partidas online.
+Las decisiones que condicionan cambios futuros están resumidas en [`AGENTS.md`](AGENTS.md). No hay actualmente servidor, persistencia de cuentas ni lógica de partidas online; el proyecto se mantiene como experiencia offline hasta futuras actualizaciones, según el apoyo que reciba.
