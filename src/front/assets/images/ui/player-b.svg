@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Pica dorada sobre fondo gris">
-  <circle cx="50" cy="50" r="49" fill="#858585"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Pica dorada sobre fondo rojo">
+  <circle cx="50" cy="50" r="49" fill="#d84c52"/>
   <path fill="#c99a32" d="M50 13C40 29 20 43 20 61c0 13 10 22 22 22 4 0 7-1 10-4 3 3 6 4 10 4 12 0 22-9 22-22 0-18-20-32-30-48Z"/>
   <path d="M50 57v30m0 0c-4-5-9-6-15-4 5 1 9 4 11 8h8c2-4 6-7 11-8-6-2-11-1-15 4Z" fill="#c99a32" stroke="#a47720" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
 </svg>

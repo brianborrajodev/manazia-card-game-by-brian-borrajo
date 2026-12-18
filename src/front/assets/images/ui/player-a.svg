@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Trébol dorado sobre fondo blanco">
-  <circle cx="50" cy="50" r="49" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Trébol dorado sobre fondo azul">
+  <circle cx="50" cy="50" r="49" fill="#1f5f99"/>
   <path fill="#c99a32" d="M50 12c-11 0-19 8-19 18 0 5 2 9 6 12-10-3-21 4-21 15 0 10 8 18 18 18 7 0 12-4 15-10l-3 20h8l-3-20c3 6 8 10 15 10 10 0 18-8 18-18 0-11-11-18-21-15 4-3 6-7 6-12 0-10-8-18-19-18Z"/>
   <path d="M50 56v29" fill="none" stroke="#a47720" stroke-linecap="round" stroke-width="5"/>
 </svg>
