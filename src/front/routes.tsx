@@ -5,9 +5,11 @@ export type AppRoutePages = {
   welcome: ReactNode
   login: ReactNode
   guest: ReactNode
+  guestStart: ReactNode
   guestDeckBuilder: ReactNode
   modeDeckBuilder: ReactNode
   lobby: ReactNode
+  tutorial: ReactNode
   deckCollection: ReactNode
   aiDifficulty: ReactNode
   aiDeckConfirmed: ReactNode
@@ -24,11 +26,14 @@ export function AppRoutes({ pages }: { pages: AppRoutePages }) {
   return (
     <Routes>
       <Route path="/" element={pages.welcome} />
+      <Route path="/home" element={pages.welcome} />
       <Route path="/login" element={pages.login} />
       <Route path="/guest" element={pages.guest} />
+      <Route path="/guest/start" element={pages.guestStart} />
       <Route path="/guest/deck-builder" element={pages.guestDeckBuilder} />
       <Route path="/local/:mode/deck-builder" element={pages.modeDeckBuilder} />
       <Route path="/lobby" element={pages.lobby} />
+      <Route path="/tutorial" element={pages.tutorial} />
       <Route path="/decks/:mode" element={pages.deckCollection} />
       <Route path="/ai/difficulty" element={pages.aiDifficulty} />
       <Route path="/local/ai/deck-confirmed" element={pages.aiDeckConfirmed} />

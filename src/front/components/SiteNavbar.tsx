@@ -15,7 +15,7 @@ export function SiteNavbar({ backTo, backLabel, fixed = true, profileName = 'Inv
   const navigate = useNavigate()
 
   function goBack() {
-    if (window.location.pathname === '/lobby' || window.location.pathname === '/guest') {
+    if (window.location.pathname === '/lobby' || window.location.pathname === '/guest' || window.location.pathname === '/guest/start') {
       navigate(backTo)
       return
     }

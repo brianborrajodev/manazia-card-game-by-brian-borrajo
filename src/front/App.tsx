@@ -12,6 +12,7 @@ import { AIDifficultyPage } from './pages/AIDifficultyPage'
 import { DeckCollectionPage } from './pages/DeckCollectionPage'
 import { GuestDeckBuilderRoute } from './components/GuestDeckBuilderRoute'
 import { GuestPage } from './pages/GuestPage'
+import { GuestTutorialChoicePage } from './pages/GuestTutorialChoicePage'
 import { InitialSelectionRoute } from './components/InitialSelectionRoute'
 import { LocalDeckConfirmationPage } from './pages/LocalDeckConfirmationPage'
 import { LocalDeckEditPage } from './pages/LocalDeckEditPage'
@@ -21,6 +22,7 @@ import { LobbyPage } from './pages/LobbyPage'
 import { LoginPage } from './pages/LoginPage'
 import { ModeDeckBuilderRoute } from './components/ModeDeckBuilderRoute'
 import { PvPDeckBuilderRoute } from './components/PvPDeckBuilderRoute'
+import { TutorialPage } from './pages/TutorialPage'
 import { WelcomePage } from './pages/WelcomePage'
 import './styles/App.css'
 
@@ -37,7 +39,8 @@ function AppNavbar({ navbar, playerIndex }: { navbar?: NavbarRoute; playerIndex?
 export default function App() {
   const location = useLocation()
   const navbarRoutes: Record<string, NavbarRoute> = {
-    '/guest': { backTo: '/', backLabel: 'Volver' },
+    '/guest': { backTo: '/guest/start', backLabel: 'Volver' },
+    '/guest/start': { backTo: '/home', backLabel: 'Volver' },
     '/lobby': { backTo: '/guest', backLabel: 'Volver' },
     '/ai/difficulty': { backTo: '/lobby', backLabel: 'Volver a modos' },
     '/local/setup': { backTo: '/lobby', backLabel: 'Volver a modos' },
@@ -63,9 +66,11 @@ export default function App() {
         welcome: <WelcomePage />,
         login: <LoginPage />,
         guest: <GuestPage />,
+        guestStart: <GuestTutorialChoicePage />,
         guestDeckBuilder: <GuestDeckBuilderRoute />,
         modeDeckBuilder: <ModeDeckBuilderRoute />,
         lobby: <LobbyPage />,
+        tutorial: <TutorialPage />,
         deckCollection: <DeckCollectionPage />,
         aiDifficulty: <AIDifficultyPage />,
         aiDeckConfirmed: <AIDeckConfirmationPage />,

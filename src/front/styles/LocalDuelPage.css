@@ -89,6 +89,44 @@
 .duel-pause-dialog .duel-surrender-eyebrow { color: #e5bd73; font-size: clamp(11px, 1.6vw, 14px); }
 .duel-pause-resume { min-height: 52px; padding: 0 30px; color: #f1dfbd; background: linear-gradient(180deg, #4b4030, #28231d); border: 1px solid #92744a; cursor: pointer; font: 600 14px 'Cinzel', Georgia, serif; letter-spacing: .04em; }
 .duel-pause-resume:hover { color: #fff4d8; border-color: #c39c5b; }
+.tutorial-guide-overlay { position: fixed; z-index: 240; inset: 0; overflow: hidden; background: radial-gradient(circle at 50% 50%, transparent 0, transparent 70px, rgb(0 0 0 / 82%) 138px); }
+.tutorial-guide-focus { position: fixed; z-index: 1; box-sizing: border-box; border: 2px solid #e8c273; border-radius: 9px; box-shadow: 0 0 0 3px rgb(232 194 115 / 28%), 0 0 22px rgb(232 194 115 / 70%); pointer-events: none; }
+.tutorial-guide-connector { position: fixed; z-index: 2; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.tutorial-guide-connector line { stroke: #e8c273; stroke-width: 3; stroke-dasharray: 7 6; filter: drop-shadow(0 0 5px rgb(232 194 115 / 78%)); }
+.tutorial-guide-dialog { position: fixed; z-index: 3; top: 50%; left: 50%; display: grid; width: min(calc(100vw - 32px), 560px); max-height: calc(100dvh - 24px); box-sizing: border-box; padding: clamp(42px, 8vw, 64px) clamp(36px, 8vw, 64px); overflow: visible; transform: translate(-50%, -50%); filter: drop-shadow(0 0 18px rgb(125 91 43 / 28%)) drop-shadow(0 18px 24px rgb(0 0 0 / 72%)); }
+.tutorial-guide-cloud-shape { position: absolute; z-index: 0; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.tutorial-guide-content { position: relative; z-index: 1; display: grid; max-height: calc(100dvh - 152px); min-height: 0; align-content: center; gap: 20px; overflow-y: auto; color: #eee3d0; }
+.tutorial-guide-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.tutorial-guide-step { margin: 0 0 0 clamp(28px, 4vw, 42px); color: #e5bd73; font: 600 10px 'Cinzel', Georgia, serif; letter-spacing: .12em; text-transform: uppercase; }
+.tutorial-guide-exit, .tutorial-guide-skip, .tutorial-guide-previous, .tutorial-guide-next { min-height: 40px; padding: 0 14px; cursor: pointer; font: 600 11px 'Cinzel', Georgia, serif; }
+.tutorial-guide-exit { color: #ffe4df; background: linear-gradient(180deg, #783b38, #35191b); border: 1px solid #c86560; }
+.tutorial-guide-exit:hover { color: #fff4f1; background: linear-gradient(180deg, #9b4942, #4a2021); border-color: #ed8a7f; }
+.tutorial-guide-skip { color: #d9f3ff; background: linear-gradient(180deg, #245d79, #123043); border: 1px solid #4d9cc0; }
+.tutorial-guide-skip:hover { color: #f0fbff; background: linear-gradient(180deg, #307da2, #17445f); border-color: #80d5f5; }
+.tutorial-guide-previous { color: #d3c3a5; background: rgb(8 10 12 / 70%); border: 1px solid #68583d; }
+.tutorial-guide-previous:hover { color: #fff0cf; border-color: #b38d55; }
+.tutorial-guide-dialog h2 { margin: 0; color: #e8c273; font: 500 clamp(24px, 5vw, 34px) 'Cinzel', Georgia, serif; }
+.tutorial-guide-description { margin: 0; color: #d1c6b5; font-size: 14px; line-height: 1.75; }
+.tutorial-guide-example { display: grid; grid-template-columns: auto 1fr; align-items: start; gap: 8px; padding: 10px 12px; color: #e6d9c2; background: rgb(7 9 10 / 65%); border-left: 2px solid #e5bd73; font-size: 12px; line-height: 1.55; }
+.tutorial-guide-example strong { color: #e5bd73; font: 600 10px 'Cinzel', Georgia, serif; letter-spacing: .08em; text-transform: uppercase; }
+.tutorial-guide-progress { display: flex; gap: 7px; }
+.tutorial-guide-progress span { height: 3px; flex: 1; background: #4a4236; }
+.tutorial-guide-progress span.is-active { background: #d6a64f; box-shadow: 0 0 8px rgb(214 166 79 / 55%); }
+.tutorial-guide-actions, .tutorial-guide-navigation { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tutorial-guide-navigation { justify-content: flex-end; }
+.tutorial-guide-next { color: #261605; background: linear-gradient(180deg, #ffe4a0, #d88a32); border: 1px solid #ffe8af; }
+.tutorial-guide-next:hover { filter: brightness(1.08); }
+.tutorial-guide-exit:focus-visible { outline: 2px solid #ed8a7f; outline-offset: 3px; }
+.tutorial-guide-skip:focus-visible { outline: 2px solid #80d5f5; outline-offset: 3px; }
+.tutorial-guide-previous:focus-visible, .tutorial-guide-next:focus-visible { outline: 2px solid #e5bd73; outline-offset: 3px; }
+@media (max-width: 480px) {
+  .tutorial-guide-dialog { width: min(calc(100vw - 32px), 560px); max-height: calc(100dvh - 24px); padding: 40px 38px; }
+  .tutorial-guide-content { max-height: calc(100dvh - 104px); gap: 14px; }
+  .tutorial-guide-step { margin-left: 24px; }
+  .tutorial-guide-description { font-size: 13px; }
+  .tutorial-guide-actions { align-items: stretch; flex-direction: column-reverse; }
+  .tutorial-guide-navigation button { flex: 1; }
+}
 .duel-resume-countdown { position: fixed; z-index: 180; inset: 0; background: rgb(0 0 0 / 12%); cursor: wait; }
 .duel-resume-countdown-number { position: fixed; color: #ffe3a0; font: 900 clamp(110px, 24vw, 230px)/1 'Cinzel', Georgia, serif; pointer-events: none; text-shadow: 0 3px 0 #60451f, 0 0 22px rgb(255 198 88 / 78%), 0 0 55px rgb(255 167 49 / 48%); transform: translate(-50%, -50%); animation: duel-resume-countdown-fade 1s cubic-bezier(.15,.75,.3,1) both; }
 .duel-surrender-eyebrow { margin: 0 0 8px; color: #d58a79; font: 600 10px 'Cinzel', Georgia, serif; letter-spacing: .14em; text-transform: uppercase; }

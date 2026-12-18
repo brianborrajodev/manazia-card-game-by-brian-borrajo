@@ -35,7 +35,7 @@ function SettingsVolumeRow({ label, volume, muted, onVolumeChange, onToggleMute 
   )
 }
 
-export function GuestProfile({ name = 'Invitado', playerIndex }: { name?: string; playerIndex?: 0 | 1 }) {
+export function GuestProfile({ name = 'Invitado', playerIndex, disableMenu = false }: { name?: string; playerIndex?: 0 | 1; disableMenu?: boolean }) {
   const location = useLocation()
   const isInGame = location.pathname === '/local/game'
   const showAccountOption = location.pathname === '/guest' || location.pathname === '/lobby'
@@ -92,7 +92,7 @@ export function GuestProfile({ name = 'Invitado', playerIndex }: { name?: string
     return () => document.removeEventListener('keydown', closeSettingsOnEscape)
   }, [settingsOpen])
 
-  if (name !== 'Invitado' || isInGame) {
+  if (name !== 'Invitado' || isInGame || disableMenu) {
     return (
       <div className="guest-profile-wrap">
         <span className="guest-profile guest-profile-badge" aria-label={`Perfil: ${name}`}>

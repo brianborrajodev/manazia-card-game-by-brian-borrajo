@@ -251,15 +251,15 @@
   z-index: 1;
   top: 50%;
   right: -15px;
-  width: 120px;
+  width: 96px;
   display: block;
-  padding: 3px 10px;
+  padding: 2px 4px;
   color: #f0d99e;
   background-color: #29251d;
   background-image: repeating-linear-gradient(135deg, rgb(232 181 75 / 18%) 0 7px, transparent 7px 14px);
   border: 1px solid #80663a;
-  font: 600 8px 'Cinzel', Georgia, serif;
-  letter-spacing: .12em;
+  font: 600 7px 'Cinzel', Georgia, serif;
+  letter-spacing: .08em;
   text-align: center;
   text-transform: uppercase;
   transform: translateY(-50%) rotate(-35deg);
@@ -488,14 +488,18 @@
   background-position: center;
   background-size: cover;
 }
+.mode-tutorial .mode-art {
+  background-image: linear-gradient(180deg, rgb(20 13 9 / 12%), rgb(9 12 14 / 65%)), url('../assets/images/backgrounds/background-tutorial.jpg');
+  background-position: center;
+  background-size: cover;
+}
 .mode-art-video { position: absolute; z-index: 0; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; pointer-events: none; transition: opacity .25s ease; }
+.mode-tutorial:hover .mode-art-video, .mode-tutorial:focus-visible .mode-art-video { opacity: 1; }
+.mode-tutorial .mode-art::after { position: absolute; z-index: 1; inset: 0; background: linear-gradient(180deg, rgb(20 13 9 / 12%), rgb(9 12 14 / 65%)); content: ''; pointer-events: none; }
 .mode-ai:hover .mode-art-video, .mode-ai:focus-visible .mode-art-video { opacity: 1; }
 .mode-ai .mode-art::after { position: absolute; z-index: 1; inset: 0; background: linear-gradient(180deg, rgb(20 13 9 / 12%), rgb(9 12 14 / 65%)); content: ''; pointer-events: none; }
 .mode-local:hover .mode-art-video, .mode-local:focus-visible .mode-art-video { opacity: 1; }
 .mode-local .mode-art::after { position: absolute; z-index: 1; inset: 0; background: linear-gradient(180deg, rgb(20 13 9 / 12%), rgb(9 12 14 / 65%)); content: ''; pointer-events: none; }
-.mode-developer .mode-art { background-image: linear-gradient(180deg, rgb(19 26 30 / 10%), rgb(9 12 14 / 68%)), url('../assets/images/backgrounds/mode-selector-bg.jpg'); background-position: center; background-size: cover; }
-.mode-developer { border-color: #82683d; }
-.mode-developer .mode-number { color: #f2d18b; }
 .mode-online .mode-art {
   background-image: linear-gradient(180deg, rgb(9 15 24 / 5%), rgb(9 12 16 / 64%)), url('../assets/images/backgrounds/mode-selector-bg.jpg');
   background-position: center;
@@ -567,6 +571,8 @@
 .setup-background-video + .setup-shade { z-index: 1; }
 .guest-modal-background-video { position: absolute; z-index: 0; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .guest-modal-background-video + .setup-shade { z-index: 1; }
+.guest-tutorial-choice-video { position: absolute; z-index: 0; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.guest-tutorial-choice-video + .setup-shade { z-index: 1; }
 .setup-card.guest-entry-card { z-index: 2; }
 .setup-card {
   position: relative;
@@ -668,6 +674,7 @@
 .guest-entry-actions { display: grid; gap: 10px; margin-top: 24px; }
 .guest-entry-actions .action-button { width: 100%; }
 .guest-entry-card .guest-deck-notice { margin: 18px 0 0; }
+.guest-tutorial-choice-card .intro { margin: 14px 0 0; color: #c1b7a7; line-height: 1.7; }
 .deck-slot-actions { display: flex; flex: 0 0 auto; gap: 8px; }
 
 @media (max-width: 600px) {

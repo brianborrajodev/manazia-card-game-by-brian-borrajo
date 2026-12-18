@@ -23,6 +23,7 @@ type DuelNavbarProps = {
   onSurrender: () => void
   onPause: () => void
   canPause: boolean
+  disableProfileMenu?: boolean
   profileName?: string
   playerIndex?: 0 | 1
 }
@@ -114,7 +115,7 @@ export function InGameNavbar(props: InGameNavbarProps) {
         </div>
         <span className="duel-title"><AstaSwordManaziaLogo /></span>
         <div className="duel-navbar-account">
-          <GuestProfile name={props.profileName} playerIndex={props.playerIndex} />
+          <GuestProfile name={props.profileName} playerIndex={props.playerIndex} disableMenu={props.disableProfileMenu} />
         </div>
         {renderSettings()}
         {renderExitConfirmation(props.onSurrender, 'surrender')}

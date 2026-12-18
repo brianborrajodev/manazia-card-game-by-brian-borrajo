@@ -1,19 +1,21 @@
 # Manazia
 
-Manazia es un prototipo de juego de cartas 1 contra 1 inspirado en *Black Clover*. Por ahora, el juego es **solo offline**: permite jugar contra una IA (con dificultad seleccionable), en PvP local compartiendo un dispositivo y en un campo de pruebas para desarrolladores.
+Manazia es un prototipo de juego de cartas 1 contra 1 inspirado en *Black Clover*. Por ahora, el juego es **solo offline**: incluye un tutorial guiado, partidas contra una IA (con dificultad seleccionable), PvP local compartiendo un dispositivo y un campo de pruebas para desarrolladores.
 
 El modo online, junto con el inicio de sesión y el registro, no estará disponible hasta futuras actualizaciones, según el apoyo que reciba el proyecto. La pantalla de acceso que aparece en la aplicación es solo una maqueta informativa.
 
 ## Estado actual
 
 - **Solo offline por ahora**: no hay modo online, cuentas reales, inicio de sesión ni registro disponibles. Estas funciones quedan pendientes para futuras actualizaciones, según el apoyo que reciba el proyecto.
+- Tutorial guiado dentro del campo de batalla contra una IA fácil, que explica los contadores de vida, mano, mazo y tiempo, el maná, el coste y disponibilidad de cartas, la invocación, las estadísticas, los ataques y los turnos. La IA roba normalmente, empieza a invocar en su segundo turno y omite ataques aproximadamente uno de cada tres turnos; al terminar se muestra el resultado antes de continuar como invitado o volver al lobby.
+- Al entrar como invitado, se puede ir directamente a preparar el mazo o completar primero el tutorial guiado.
 - Colección de cartas con selección de mazos de **10 cartas** y mano inicial de **3**.
 - Partidas con **30 puntos de vida**, turnos de **60 segundos**, maná creciente hasta **12** y mano limitada a **9** cartas.
 - Ataques planificados contra unidades o el héroe, que se resuelven al terminar el turno.
 - Habilidades de cartas, efectos de estado, armadura, provocación y daño por agotamiento.
 - Lucifero cuesta **12 de maná**, es inmune a efectos secundarios y al entrar reduce en 2 el ataque y la vida de todos los enemigos.
 - Los mazos de invitado se guardan en `sessionStorage`; no son persistentes entre sesiones del navegador.
-- El campo de pruebas permite añadir cualquier carta sin coste a cualquiera de los dos lados, respetando el máximo de 6 unidades por lado.
+- El campo de pruebas permite añadir cualquier carta sin coste a cualquiera de los dos lados, respetando el máximo de 6 unidades por lado; sigue accesible mediante la ruta `/local/dev-field`.
 
 En el modo local, los participantes preparan sus mazos y revisan la mano inicial por turnos. En el modo contra IA, la IA ocupa el lado superior y el jugador el inferior.
 
@@ -43,11 +45,13 @@ Vite queda disponible en [http://localhost:5173](http://localhost:5173). Detén 
 
 ## Organización del código
 
-- `src/front/routes.tsx`: declaraciones centralizadas de React Router.
+- `src/front/routes.tsx`: declaraciones centralizadas de React Router; la bienvenida está disponible en `/` y `/home`.
 - `src/front/App.tsx`: composición del navbar y páginas registradas en las rutas.
 - `src/front/pages/`: pantallas, cada una en su propio archivo TSX.
 - `src/front/components/`: componentes reutilizables y adaptadores de ruta.
 - `src/front/pages/InitialSelectionPage.tsx`: catálogo de cartas, construcción de mazos y selección de mano inicial.
+- `src/front/pages/TutorialPage.tsx`: preparación de la partida guiada contra la IA.
+- `src/front/pages/GuestTutorialChoicePage.tsx`: elección de tutorial o acceso directo al flujo de invitado.
 - `src/front/pages/LocalDuelPage.tsx`: estado y reglas de la partida local y contra IA.
 - `src/front/utils/cardArtwork.ts`: asociación de tipos de carta con sus ilustraciones.
 - `src/front/utils/shuffle.ts`: barajado genérico e inmutable de listas.
