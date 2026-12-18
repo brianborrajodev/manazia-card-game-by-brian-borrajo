@@ -1300,6 +1300,16 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
   }
 
   useEffect(() => {
+    if (state.phase === 'finished') return
+    const confirmBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = 'Se perderá todo el progreso de la partida si recargas o cierras la página.'
+    }
+    window.addEventListener('beforeunload', confirmBeforeUnload)
+    return () => window.removeEventListener('beforeunload', confirmBeforeUnload)
+  }, [state.phase])
+
+  useEffect(() => {
     if (!tutorialGuideOpen) return
     let frame = 0
     const updateLayout = () => {
