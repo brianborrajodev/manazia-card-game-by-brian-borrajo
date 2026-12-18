@@ -245,6 +245,26 @@
   background: linear-gradient(180deg, #ffe9a8, #dda448);
   border-color: #fff0bd;
 }
+.welcome-login-wrapper { position: relative; }
+.welcome-coming-soon {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  right: -15px;
+  width: 120px;
+  display: block;
+  padding: 3px 10px;
+  color: #f0d99e;
+  background-color: #29251d;
+  background-image: repeating-linear-gradient(135deg, rgb(232 181 75 / 18%) 0 7px, transparent 7px 14px);
+  border: 1px solid #80663a;
+  font: 600 8px 'Cinzel', Georgia, serif;
+  letter-spacing: .12em;
+  text-align: center;
+  text-transform: uppercase;
+  transform: translateY(-50%) rotate(-35deg);
+  pointer-events: none;
+}
 .welcome-actions .action-primary {
   color: #17191b;
   background: linear-gradient(180deg, #f4f5f5, #aeb4b8);
@@ -295,12 +315,41 @@
   background-image: radial-gradient(ellipse at center, #1b1713 0%, #090b0d 70%);
 }
 
+.login-screen { height: 100vh; height: 100dvh; min-height: 0; padding: 12px 0; overflow: hidden; }
+.login-background-video,
+.login-background-shade { position: absolute; z-index: 0; inset: 0; width: 100%; height: 100%; }
+.login-background-video { object-fit: cover; pointer-events: none; }
+.login-background-shade { background: radial-gradient(ellipse at center, rgb(7 9 11 / 65%), rgb(4 5 7 / 82%)); pointer-events: none; }
 .simple-card { width: min(100% - 40px, 430px); }
+.login-screen .simple-card { padding: clamp(18px, 3.5vh, 30px) 28px; }
+.login-screen .simple-card h1 { color: #d6b886; }
 .simple-card .eyebrow { margin-bottom: 18px; }
 .simple-card h1 { font-size: clamp(34px, 7vw, 48px); letter-spacing: .025em; }
 .simple-card .intro { line-height: 1.7; }
+.login-unavailable {
+  position: relative;
+  display: grid;
+  min-height: 42px;
+  place-items: center;
+  margin-top: 24px;
+  overflow: hidden;
+  color: #f0d99e;
+  background-color: #29251d;
+  background-image: repeating-linear-gradient(135deg, rgb(232 181 75 / 18%) 0 9px, transparent 9px 18px);
+  border: 1px solid #80663a;
+  font: 600 11px 'Cinzel', Georgia, serif;
+  letter-spacing: .12em;
+  text-align: center;
+  text-transform: uppercase;
+}
+.login-unavailable span { padding: 8px 12px; background: rgb(9 11 13 / 88%); }
 .login-form { display: grid; gap: 10px; margin-top: 28px; text-align: left; }
+.login-screen .login-form { gap: 7px; margin-top: 16px; }
+.login-form fieldset { display: grid; min-width: 0; gap: 10px; margin: 0; padding: 0; border: 0; }
+.login-screen .login-form fieldset { gap: 6px; }
+.login-form legend { margin-bottom: 4px; color: #9c8d74; font: 600 10px 'Cinzel', Georgia, serif; letter-spacing: .12em; text-transform: uppercase; }
 .login-form label { margin-top: 6px; color: #d8cbb7; font-size: 12px; }
+.login-screen .login-form label { margin-top: 2px; }
 .login-form input {
   min-height: 46px;
   box-sizing: border-box;
@@ -312,11 +361,47 @@
   font: inherit;
   font-size: 14px;
 }
+.login-form input:disabled { color: #a7a29a; background: #171819; border-color: #47433d; cursor: not-allowed; }
 .login-form input::placeholder { color: #77736d; }
 .login-form .action-button { width: 100%; margin-top: 12px; }
+.login-screen .login-form .action-button { min-height: 44px; margin-top: 6px; }
+.login-form .action-button:disabled { color: #aaa294; background: #39352e; border-color: #5a5142; cursor: not-allowed; opacity: .8; }
+.login-form .action-button:disabled:hover { transform: none; }
 .form-note { margin-top: 16px; color: #928b80; font-size: 11px; }
+.login-screen .form-note { margin-top: 10px; line-height: 1.4; }
 .back-link { display: inline-block; margin-top: 22px; color: #d6b886; font-size: 13px; text-decoration: none; }
+.login-screen .back-link { margin-top: 12px; }
 .back-link:hover { color: #ffad58; }
+@media (max-height: 600px) {
+  .login-screen { padding: 4px 0; }
+  .login-screen .simple-card { padding: 8px 20px; }
+  .login-screen .eyebrow,
+  .login-screen .intro,
+  .login-screen .form-note { display: none; }
+  .login-screen .simple-card h1 { font-size: 28px; line-height: 1.1; }
+  .login-screen .login-unavailable { min-height: 28px; margin-top: 6px; font-size: 9px; }
+  .login-screen .login-unavailable span { padding: 4px 8px; }
+  .login-screen .login-form { margin-top: 8px; }
+  .login-screen .login-form fieldset { gap: 3px; }
+  .login-screen .login-form legend { margin-bottom: 0; }
+  .login-screen .login-form label { margin-top: 1px; font-size: 10px; }
+  .login-screen .login-form input { min-height: 30px; padding: 0 8px; font-size: 12px; }
+  .login-screen .login-form .action-button { min-height: 34px; margin-top: 4px; }
+  .login-screen .back-link { margin-top: 4px; font-size: 12px; }
+}
+@media (max-height: 320px) {
+  .login-screen { padding: 0; }
+  .login-screen .simple-card { padding: 6px 20px; }
+  .login-screen .simple-card h1 { font-size: 24px; }
+  .login-screen .login-unavailable { min-height: 26px; margin-top: 4px; }
+  .login-screen .login-unavailable span { padding: 3px 8px; }
+  .login-screen .login-form { margin-top: 5px; }
+  .login-screen .login-form fieldset { gap: 2px; }
+  .login-screen .login-form legend { display: none; }
+  .login-screen .login-form input { min-height: 28px; }
+  .login-screen .login-form .action-button { min-height: 30px; }
+  .login-screen .back-link { margin-top: 2px; }
+}
 .guest-card .action-button { margin-top: 28px; }
 .setup-error { margin: 14px 0 0; color: #ffaaa0; font-size: 12px; }
 .setup-confirmation { margin: 20px 0 0; color: #d8cbb7; font-size: 13px; line-height: 1.6; }
