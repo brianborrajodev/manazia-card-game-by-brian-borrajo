@@ -482,6 +482,17 @@ function finishAttackPlanning(state: DuelState, message = 'Resolviendo ataques p
   }
 }
 
+function finishTimedOutTurn(state: DuelState): DuelState {
+  return finishAttackPlanning({
+    ...state,
+    timer: 0,
+    selectedAttackerId: null,
+    selectedFrom: null,
+    pendingYuno: false,
+    pendingYunoUnitId: null,
+  })
+}
+
 function reduceDuelAction(state: DuelState, action: Action): DuelState {
   if (state.phase === 'ending' && action.type === 'SHOW_RESULT') return { ...state, phase: 'finished' }
   if (state.phase === 'ending' || state.phase === 'finished') return state
@@ -539,9 +550,9 @@ function reduceDuelAction(state: DuelState, action: Action): DuelState {
     if (state.timer === 1) {
       const turnElapsedSecondsByPlayer = [...state.turnElapsedSecondsByPlayer] as [number, number]
       turnElapsedSecondsByPlayer[state.currentPlayer] += 1
-      return finishAttackPlanning({ ...state, timer: 0, turnElapsedSecondsByPlayer })
+      return finishTimedOutTurn({ ...state, turnElapsedSecondsByPlayer })
     }
-    return finishAttackPlanning(state)
+    return finishTimedOutTurn(state)
   }
 
   if (action.type === 'PLAY_CARD' && state.phase === 'turn' && !state.pendingYuno) {
