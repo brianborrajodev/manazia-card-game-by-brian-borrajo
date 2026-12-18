@@ -28,6 +28,62 @@ type UnitEffectDetail = { name: string; description: string }
 
 const MAX_HAND_SIZE = 9
 const MAX_BOARD_UNITS = 6
+const TUTORIAL_STEPS = [
+  {
+    title: 'La vida de los cristales',
+    description: 'Este número muestra la vida del cristal rival. Si llega a 0, ganas; si el tuyo llega a 0, pierdes.',
+    example: 'El rival empieza con 30 VIDA: debes reducirla a 0.',
+    target: '.opponent-player .duel-hero-vital',
+  },
+  {
+    title: 'El reloj del turno',
+    description: 'Tienes 60 segundos para jugar. Si el reloj llega a cero, el turno termina automáticamente.',
+    example: '01:00 = un minuto disponible.',
+    target: '.duel-utility-timer',
+  },
+  {
+    title: 'Tu mano y tu mazo',
+    description: 'Aquí ves cuántas cartas tienes en la mano; puedes tener hasta 9. El contador de tu mazo indica cuántas cartas te quedan por robar.',
+    example: 'MANO 3/9 = tienes 3 cartas y puedes llegar a 9.',
+    target: '.duel-hand-counter',
+  },
+  {
+    title: 'Tu contador de maná',
+    description: 'El número grande indica el maná disponible y el pequeño el máximo. Empiezas con 1/1. Al comenzar cada uno de tus turnos, el máximo aumenta en 1 hasta 12 y se recarga; lo que no gastes no se acumula.',
+    example: 'Con 1/1 puedes pagar una carta de coste 1.',
+    target: '.duel-utility-own-mana',
+  },
+  {
+    title: '¿Puedo jugar esta carta?',
+    description: 'La llama azul muestra el coste. Las cartas con brillo dorado cuestan lo que puedes pagar; las apagadas requieren más maná. También necesitas que sea tu turno y tener espacio en el campo.',
+    example: 'Tienes 1 maná: Asta (1) sí; Yuno (2) todavía no.',
+    target: '.duel-hand-card:nth-child(1) .hand-card-cost',
+  },
+  {
+    title: 'Invoca una carta',
+    description: 'Arrastra una carta dorada desde tu mano hasta tu lado del campo. Al soltarla, se paga su coste y aparece allí. Puedes tener hasta 6 unidades; una recién invocada espera hasta tu siguiente turno para atacar.',
+    example: 'Arrastra Asta (coste 1) hasta este espacio.',
+    target: '.own-row',
+  },
+  {
+    title: 'Lee sus estadísticas',
+    description: 'El puño indica el ataque y el corazón la vida de la carta. Haz clic en una carta de tu mano para consultar sus detalles y habilidad; verla no gasta maná.',
+    example: 'Asta tiene 1 de ataque y 3 de vida.',
+    target: '.duel-hand-card:nth-child(1) .hand-card-stats',
+  },
+  {
+    title: 'Ataca y termina el turno',
+    description: 'Selecciona una unidad aliada que ya pueda atacar y luego elige una unidad enemiga o el cristal rival. Terminar el turno resuelve los ataques y la IA juega después.',
+    example: 'Unidad lista → objetivo rival → Terminar turno.',
+    target: '.duel-midline-end-turn',
+  },
+] as const
+type TutorialGuideLayout = {
+  focus: { left: number; top: number; width: number; height: number; x: number; y: number; radius: number }
+  callout: { left: number; top: number }
+  connector: { fromX: number; fromY: number; toX: number; toY: number }
+  viewport: { width: number; height: number }
+}
 type AttackOrder = { id: string; attackerId: string; attacker: Unit; targetId: string | null; target: Unit | null; deaths: DeadUnit[]; luckRoll: number; missed: boolean; skipped?: boolean; playersAfter?: [DuelPlayer, DuelPlayer]; from: Point; to: Point }
 type DeathRecord = { id: string; card: InitialCard; playerName: string; turn: number; damageReceived: number; sourceName: string; cause?: string }
 type EffectDeathAnimation = { card: Unit; point: Point; key: number }
@@ -62,6 +118,7 @@ type DuelState = {
   completedTurnsByPlayer: [number, number]
   aiDifficulty?: AIDifficulty
   developerMode: boolean
+  tutorialMode: boolean
 }
 
 type Action =
@@ -326,7 +383,7 @@ function snapshotAttackPlayers(players: [DuelPlayer, DuelPlayer]): [DuelPlayer, 
   })) as [DuelPlayer, DuelPlayer]
 }
 
-function createState({ initialPlayers, aiDifficulty, developerMode = false }: { initialPlayers: [InitialPlayer, InitialPlayer]; aiDifficulty?: AIDifficulty; developerMode?: boolean }): DuelState {
+function createState({ initialPlayers, aiDifficulty, developerMode = false, tutorialMode = false }: { initialPlayers: [InitialPlayer, InitialPlayer]; aiDifficulty?: AIDifficulty; developerMode?: boolean; tutorialMode?: boolean }): DuelState {
   const makePlayer = (player: InitialPlayer): DuelPlayer => {
     const originalCards = [...player.deck, ...player.hand]
     const cards = Array.from({ length: 3 }, (_, copyIndex) => originalCards.map((card) => ({
@@ -349,7 +406,9 @@ function createState({ initialPlayers, aiDifficulty, developerMode = false }: { 
     players: started, phase: 'turn', currentPlayer: first, turn: 1, timer: 60,
     attacks: [], resolutionIndex: 0, selectedAttackerId: null, selectedFrom: null,
     pendingYuno: false, pendingYunoUnitId: null, winner: null, surrenderedPlayerIndex: null,
-    message: developerMode ? 'Campo de pruebas: añade cualquier carta gratis al lado superior o inferior.' : `Empieza ${started[first].name}, elegido al azar.`,
+    message: developerMode
+      ? 'Campo de pruebas: añade cualquier carta gratis al lado superior o inferior.'
+      : aiDifficulty ? `Empieza ${started[first].name}. Prepara tu primer turno.` : `Empieza ${started[first].name}, elegido al azar.`,
     lastMove: 'La partida acaba de comenzar.',
     capacityWarningToken: 0,
     burnedDrawEvent: null,
@@ -366,6 +425,7 @@ function createState({ initialPlayers, aiDifficulty, developerMode = false }: { 
     completedTurnsByPlayer: [0, 0],
     aiDifficulty,
     developerMode,
+    tutorialMode,
   }
 }
 
@@ -516,9 +576,13 @@ function reduceDuelAction(state: DuelState, action: Action): DuelState {
   if (action.type === 'AI_TURN' && state.aiDifficulty && state.currentPlayer === 1 && state.phase === 'turn') {
     let next = state
     const difficulty = state.aiDifficulty
+    // La IA juega en los turnos globales pares.
+    const aiTurnNumber = Math.floor(state.turn / 2)
     const playable = [...next.players[1].hand].filter((card) => card.mana <= next.players[1].mana).sort((left, right) => right.mana - left.mana)
-    const cardsToPlay = difficulty === 'Fácil' ? (playable.length ? [playable[Math.floor(Math.random() * playable.length)]] : [])
-      : difficulty === 'Medio' ? playable.slice(0, 1) : playable
+    const canPlayCards = !state.tutorialMode || aiTurnNumber >= 2
+    const cardsToPlay = !canPlayCards ? []
+      : difficulty === 'Fácil' ? (playable.length ? [playable[Math.floor(Math.random() * playable.length)]] : [])
+        : difficulty === 'Medio' ? playable.slice(0, 1) : playable
     for (const card of cardsToPlay) {
       if (next.players[1].board.length >= MAX_BOARD_UNITS) break
       next = reducer(next, { type: 'PLAY_CARD', cardId: card.id })
@@ -528,7 +592,8 @@ function reduceDuelAction(state: DuelState, action: Action): DuelState {
         if (target) next = reducer(next, { type: 'YUNO_TARGET', targetId: target.id, effect: 'damage' })
       }
     }
-    const attackers = [...next.players[1].board]
+    const skipAttacks = state.tutorialMode && aiTurnNumber % 3 === 2
+    const attackers = skipAttacks ? [] : [...next.players[1].board]
     for (const attacker of attackers) {
       if (!canAttack(attacker)) continue
       const enemyUnits = next.players[0].board
@@ -1154,9 +1219,12 @@ function getUnitElementKey(playerIndex: number, unitId: string): string {
   return `${playerIndex}:${unitId}`
 }
 
-export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = false }: { initialPlayers: [InitialPlayer, InitialPlayer]; aiDifficulty?: AIDifficulty; developerMode?: boolean }) {
+export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = false, tutorialMode = false, tutorialReturnToGuest = false }: { initialPlayers: [InitialPlayer, InitialPlayer]; aiDifficulty?: AIDifficulty; developerMode?: boolean; tutorialMode?: boolean; tutorialReturnToGuest?: boolean }) {
   const navigate = useNavigate()
-  const [state, dispatch] = useReducer(reducer, { initialPlayers, aiDifficulty, developerMode }, createState)
+  const [state, dispatch] = useReducer(reducer, { initialPlayers, aiDifficulty, developerMode, tutorialMode }, createState)
+  const [tutorialStep, setTutorialStep] = useState(0)
+  const [tutorialGuideOpen, setTutorialGuideOpen] = useState(tutorialMode)
+  const [tutorialGuideLayout, setTutorialGuideLayout] = useState<TutorialGuideLayout | null>(null)
   const [isPaused, setIsPaused] = useState(false)
   const [resumeCountdown, setResumeCountdown] = useState<number | null>(null)
   const [resumeCountdownPosition, setResumeCountdownPosition] = useState<Point | null>(null)
@@ -1181,6 +1249,7 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
   const [dismissedCapacityWarning, setDismissedCapacityWarning] = useState(0)
   const [deathPreview, setDeathPreview] = useState<DeathRecord | null>(null)
   const deathHistoryRef = useRef<HTMLDivElement>(null)
+  const tutorialGuideDialogRef = useRef<HTMLElement>(null)
   const [draggingCardId, setDraggingCardId] = useState<string | null>(null)
   const [boardDropActive, setBoardDropActive] = useState(false)
   const [dropInsertionIndex, setDropInsertionIndex] = useState<number | null>(null)
@@ -1201,7 +1270,7 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
   const burnedDrawAnimationIndex = useRef(0)
   const drawCardAnimationIndex = useRef(0)
   const attackTiming = useRef<AttackTiming | null>(null)
-  const pausedRef = useRef(false)
+  const pausedRef = useRef(tutorialMode)
   const active = state.players[state.currentPlayer]
   const isBoardAtCapacity = active.board.length >= MAX_BOARD_UNITS
   const enemyIndex = (1 - state.currentPlayer) as 0 | 1
@@ -1225,6 +1294,91 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
     ? createDeveloperTestCardCollection().filter((card) => card.name.toLocaleLowerCase().includes(testCardSearch.trim().toLocaleLowerCase()))
     : []
   const showCapacityWarning = state.capacityWarningToken > dismissedCapacityWarning
+  function closeTutorialGuide() {
+    pausedRef.current = false
+    setTutorialGuideOpen(false)
+  }
+
+  useEffect(() => {
+    if (!tutorialGuideOpen) return
+    let frame = 0
+    const updateLayout = () => {
+      const target = document.querySelector<HTMLElement>(TUTORIAL_STEPS[tutorialStep].target)
+      const dialog = tutorialGuideDialogRef.current
+      if (!target || !dialog) {
+        setTutorialGuideLayout(null)
+        return
+      }
+
+      const targetRect = target.getBoundingClientRect()
+      if (targetRect.width === 0 || targetRect.height === 0) {
+        setTutorialGuideLayout(null)
+        return
+      }
+      const dialogRect = dialog.getBoundingClientRect()
+      const viewportWidth = window.innerWidth
+      const viewportHeight = window.innerHeight
+      const margin = 12
+      const maxLeft = Math.max(margin, viewportWidth - dialogRect.width - margin)
+      const maxTop = Math.max(margin, viewportHeight - dialogRect.height - margin)
+      const candidates = [
+        { left: margin, top: margin },
+        { left: maxLeft, top: margin },
+        { left: margin, top: maxTop },
+        { left: maxLeft, top: maxTop },
+        { left: (viewportWidth - dialogRect.width) / 2, top: margin },
+        { left: (viewportWidth - dialogRect.width) / 2, top: maxTop },
+      ].map((candidate) => ({
+        left: Math.max(margin, Math.min(maxLeft, candidate.left)),
+        top: Math.max(margin, Math.min(maxTop, candidate.top)),
+      }))
+      const targetCenterX = targetRect.left + targetRect.width / 2
+      const targetCenterY = targetRect.top + targetRect.height / 2
+      const callout = candidates.reduce<{ left: number; top: number; score: number }>((best, candidate) => {
+        const overlapX = Math.max(0, Math.min(candidate.left + dialogRect.width, targetRect.right) - Math.max(candidate.left, targetRect.left))
+        const overlapY = Math.max(0, Math.min(candidate.top + dialogRect.height, targetRect.bottom) - Math.max(candidate.top, targetRect.top))
+        const overlapArea = overlapX * overlapY
+        const distance = Math.hypot(candidate.left + dialogRect.width / 2 - targetCenterX, candidate.top + dialogRect.height / 2 - targetCenterY)
+        const score = overlapArea * 10 + distance
+        return score < best.score ? { ...candidate, score } : best
+      }, { ...candidates[0], score: Number.POSITIVE_INFINITY })
+      const dx = targetCenterX - (callout.left + dialogRect.width / 2)
+      const dy = targetCenterY - (callout.top + dialogRect.height / 2)
+      const edgeRatio = 1 / Math.max(Math.abs(dx) / (dialogRect.width / 2), Math.abs(dy) / (dialogRect.height / 2), 1)
+      setTutorialGuideLayout({
+        focus: {
+          left: targetRect.left,
+          top: targetRect.top,
+          width: targetRect.width,
+          height: targetRect.height,
+          x: targetCenterX,
+          y: targetCenterY,
+          radius: Math.min(170, Math.max(55, Math.max(targetRect.width, targetRect.height) / 2 + 24)),
+        },
+        callout: { left: callout.left, top: callout.top },
+        connector: {
+          fromX: callout.left + dialogRect.width / 2 + dx * edgeRatio,
+          fromY: callout.top + dialogRect.height / 2 + dy * edgeRatio,
+          toX: targetCenterX,
+          toY: targetCenterY,
+        },
+        viewport: { width: viewportWidth, height: viewportHeight },
+      })
+    }
+    const scheduleUpdate = () => {
+      window.cancelAnimationFrame(frame)
+      frame = window.requestAnimationFrame(updateLayout)
+    }
+    scheduleUpdate()
+    window.addEventListener('resize', scheduleUpdate)
+    window.addEventListener('scroll', scheduleUpdate, true)
+    return () => {
+      window.cancelAnimationFrame(frame)
+      window.removeEventListener('resize', scheduleUpdate)
+      window.removeEventListener('scroll', scheduleUpdate, true)
+    }
+  }, [tutorialGuideOpen, tutorialStep])
+
   function pauseGame() {
     pausedRef.current = true
     setResumeCountdown(null)
@@ -1934,12 +2088,12 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
           <div className="duel-result-emblem" aria-hidden="true">
             {resultPlayerIndex !== null && <img src={resultPlayerIndex === 0 ? playerAIcon : playerBIcon} alt="" />}
           </div>
-          <p className="duel-result-kicker">{state.surrenderedPlayerIndex !== null ? 'Rendición' : 'El duelo ha terminado'}</p>
-          <h1>{isVictory ? '¡Victoria!' : 'Derrota'}</h1>
-          <p className="duel-result-loss-reason">{resultLossReason}</p>
-          {resultPlayerLabel && <p className="duel-result-player">{resultPlayerLabel}</p>}
+          <p className="duel-result-kicker">{tutorialMode ? 'Tutorial finalizado' : state.surrenderedPlayerIndex !== null ? 'Rendición' : 'El duelo ha terminado'}</p>
+          <h1>{tutorialMode ? isVictory ? 'Tutorial superado' : 'Tutorial fallido' : isVictory ? '¡Victoria!' : 'Derrota'}</h1>
+          <p className="duel-result-loss-reason">{tutorialMode && !isVictory ? `Sigue entrenando. ${resultLossReason}` : tutorialMode ? 'Has derrotado a la Guía. ¡Buen trabajo!' : resultLossReason}</p>
+          {!tutorialMode && resultPlayerLabel && <p className="duel-result-player">{resultPlayerLabel}</p>}
           <div className="duel-result-rule" aria-hidden="true"><span /><i>✦</i><span /></div>
-          <button className="duel-button duel-finish-exit" type="button" onClick={() => navigate('/lobby', { replace: true })}>Volver al menú</button>
+          <button className="duel-button duel-finish-exit" type="button" onClick={() => navigate(tutorialReturnToGuest ? '/guest' : '/lobby', { replace: true })}>{tutorialReturnToGuest ? 'Continuar como invitado' : 'Volver al menú'}</button>
         </section>
         <aside className="duel-result-stats" aria-label="Estadísticas de la partida">
           <header className="duel-result-stats-header">
@@ -2010,10 +2164,96 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
         variant="duel"
         profileName={developerMode ? 'Invitado' : !state.aiDifficulty ? state.players[state.currentPlayer].name : undefined}
         playerIndex={!developerMode && !state.aiDifficulty ? state.currentPlayer : undefined}
+        disableProfileMenu={tutorialMode}
         onPause={pauseGame}
         canPause={!developerMode}
         onSurrender={() => dispatch({ type: 'SURRENDER' })}
       />
+      {tutorialGuideOpen && (
+        <div
+          className="tutorial-guide-overlay"
+          style={tutorialGuideLayout ? {
+            background: `radial-gradient(circle at ${tutorialGuideLayout.focus.x}px ${tutorialGuideLayout.focus.y}px, transparent 0, transparent ${tutorialGuideLayout.focus.radius}px, rgb(0 0 0 / 82%) ${tutorialGuideLayout.focus.radius + 68}px)`,
+          } : undefined}
+        >
+          {tutorialGuideLayout && (
+            <>
+              <div
+                className="tutorial-guide-focus"
+                style={{
+                  left: tutorialGuideLayout.focus.left,
+                  top: tutorialGuideLayout.focus.top,
+                  width: tutorialGuideLayout.focus.width,
+                  height: tutorialGuideLayout.focus.height,
+                }}
+                aria-hidden="true"
+              />
+              <svg
+                className="tutorial-guide-connector"
+                viewBox={`0 0 ${tutorialGuideLayout.viewport.width} ${tutorialGuideLayout.viewport.height}`}
+                aria-hidden="true"
+              >
+                <defs>
+                  <marker id="tutorial-guide-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+                    <path d="M 0 0 L 10 5 L 0 10 z" fill="#e8c273" />
+                  </marker>
+                </defs>
+                <line
+                  x1={tutorialGuideLayout.connector.fromX}
+                  y1={tutorialGuideLayout.connector.fromY}
+                  x2={tutorialGuideLayout.connector.toX}
+                  y2={tutorialGuideLayout.connector.toY}
+                  markerEnd="url(#tutorial-guide-arrow)"
+                />
+              </svg>
+            </>
+          )}
+          <section
+            ref={tutorialGuideDialogRef}
+            className="tutorial-guide-dialog"
+            style={tutorialGuideLayout ? { left: tutorialGuideLayout.callout.left, top: tutorialGuideLayout.callout.top, transform: 'none' } : undefined}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="tutorial-guide-title"
+            aria-describedby="tutorial-guide-description"
+          >
+            <svg className="tutorial-guide-cloud-shape" viewBox="0 0 700 520" preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="tutorial-guide-cloud-fill" x1="0" x2="1" y1="0" y2="1">
+                  <stop offset="0%" stopColor="#292725" />
+                  <stop offset="72%" stopColor="#111314" />
+                  <stop offset="100%" stopColor="#171513" />
+                </linearGradient>
+              </defs>
+              <path d="M118 92C77 91 56 65 70 42 85 17 124 22 139 51 145 15 184 3 211 29 235 1 286 8 299 42 332 12 382 14 402 47 431 17 478 24 490 56 529 36 570 58 565 91 621 81 663 110 651 147 689 172 686 213 650 233 687 266 674 308 636 323 663 361 637 397 598 395 599 438 557 459 522 434 494 480 445 488 411 455 376 493 322 491 295 456 255 483 207 463 200 429 157 451 113 432 116 397 72 400 43 370 62 336 22 320 17 279 51 254 19 222 30 183 68 167 48 137 70 105 109 106Z" fill="url(#tutorial-guide-cloud-fill)" stroke="#9a8057" strokeWidth="5" strokeLinejoin="round" />
+            </svg>
+            <div className="tutorial-guide-content">
+              <header className="tutorial-guide-header">
+                <p className="tutorial-guide-step">Tutorial · paso {tutorialStep + 1} de {TUTORIAL_STEPS.length}</p>
+                <button className="tutorial-guide-exit" type="button" onClick={() => navigate(tutorialReturnToGuest ? '/guest' : '/lobby')}>Salir al menú</button>
+              </header>
+              <h2 id="tutorial-guide-title">{TUTORIAL_STEPS[tutorialStep].title}</h2>
+              <p className="tutorial-guide-description" id="tutorial-guide-description">{TUTORIAL_STEPS[tutorialStep].description}</p>
+              <div className="tutorial-guide-example" role="note">
+                <strong>Ejemplo</strong>
+                <span>{TUTORIAL_STEPS[tutorialStep].example}</span>
+              </div>
+              <div className="tutorial-guide-progress" aria-label={`Paso ${tutorialStep + 1} de ${TUTORIAL_STEPS.length}`}>
+                {TUTORIAL_STEPS.map((step, index) => <span key={step.title} className={index === tutorialStep ? 'is-active' : ''} />)}
+              </div>
+              <footer className="tutorial-guide-actions">
+                <button className="tutorial-guide-skip" type="button" onClick={closeTutorialGuide}>Saltar indicaciones</button>
+                <div className="tutorial-guide-navigation">
+                  {tutorialStep > 0 && <button className="tutorial-guide-previous" type="button" onClick={() => setTutorialStep(tutorialStep - 1)}>Anterior</button>}
+                  <button className="tutorial-guide-next" type="button" onClick={() => tutorialStep < TUTORIAL_STEPS.length - 1 ? setTutorialStep(tutorialStep + 1) : closeTutorialGuide()}>
+                    {tutorialStep < TUTORIAL_STEPS.length - 1 ? 'Siguiente' : 'Empezar tutorial'}
+                  </button>
+                </div>
+              </footer>
+            </div>
+          </section>
+        </div>
+      )}
       {isPaused && resumeCountdown === null && (
         <div className="duel-pause-overlay">
           <section className="duel-pause-dialog" role="dialog" aria-modal="true" aria-labelledby="duel-pause-title">
@@ -2134,7 +2374,7 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
         </div>
         <div ref={duelMidlineRef} className="duel-midline">
           <span>VS</span>
-          <button type="button" className="duel-end-turn duel-midline-end-turn" disabled={state.phase !== 'turn' || state.pendingYuno} onClick={() => dispatch({ type: 'END_TURN' })}>
+          <button type="button" className="duel-end-turn duel-midline-end-turn" disabled={state.phase !== 'turn' || isAiTurn || state.pendingYuno} onClick={() => dispatch({ type: 'END_TURN' })}>
             {state.attacks.length ? `Terminar turno · ${state.attacks.length} ataque(s)` : 'Terminar turno'}
           </button>
         </div>

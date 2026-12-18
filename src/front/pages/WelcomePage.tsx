@@ -14,7 +14,7 @@ export function WelcomePage() {
         <p className="tagline">Tu leyenda comienza con una carta.</p>
         <p className="intro">Por ahora, Manazia está disponible solo en modo offline.</p>
         <nav className="welcome-actions" aria-label="Acceso al juego">
-          <Link className="action-button action-primary" to="/guest">Jugar como invitado</Link>
+          <Link className="action-button action-primary" to="/guest/start">Jugar como invitado</Link>
           <div className="welcome-login-wrapper">
             <Link className="action-button action-secondary" to="/login">Iniciar sesión / Registrarse</Link>
             <div className="welcome-coming-soon" role="note">Próximamente</div>
