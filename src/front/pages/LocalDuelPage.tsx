@@ -2103,7 +2103,7 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
           <p className="duel-result-loss-reason">{tutorialMode && !isVictory ? `Sigue entrenando. ${resultLossReason}` : tutorialMode ? 'Has derrotado a la Guía. ¡Buen trabajo!' : resultLossReason}</p>
           {!tutorialMode && resultPlayerLabel && <p className="duel-result-player">{resultPlayerLabel}</p>}
           <div className="duel-result-rule" aria-hidden="true"><span /><i>✦</i><span /></div>
-          <button className="duel-button duel-finish-exit" type="button" onClick={() => navigate(tutorialReturnToGuest ? '/guest' : '/lobby', { replace: true })}>{tutorialReturnToGuest ? 'Continuar como invitado' : 'Volver al menú'}</button>
+          <button className="duel-button duel-finish-exit" type="button" onClick={() => navigate(tutorialReturnToGuest ? '/guest' : '/lobby', { replace: true })}>{tutorialReturnToGuest ? 'Continuar como invitado' : <><span className="back-label-full">Volver al menú</span><span className="back-label-mobile">Volver</span></>}</button>
         </section>
         <aside className="duel-result-stats" aria-label="Estadísticas de la partida">
           <header className="duel-result-stats-header">
