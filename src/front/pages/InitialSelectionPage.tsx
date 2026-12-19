@@ -424,7 +424,7 @@ export function InitialSelectionPage({ playerNames, aiDifficulty, playerDeck, pl
     navigate(guestDeckOnly ? state.guestBackTo ?? '/lobby' : pvpDeckBuilderOnly ? '/local/setup' : aiDifficulty ? '/ai/difficulty' : '/local/setup')
   }
   return (
-    <main className={`opening-screen${usesGlobalNavbar ? ' has-global-navbar' : ''}${isLocalSelection ? ' local-selection-screen' : ''}${isLocalSelection && ['selection', 'handoff', 'mulligan-handoff', 'complete'].includes(state.phase) ? ' selection-flow-centered-screen' : ''}${isLocalSelection && state.phase === 'complete' ? ' ready-to-start-screen' : ''}${pvpDeckBuilderOnly && state.phase === 'deck-handoff' ? ' deck-handoff-screen' : ''}${guestDeckOnly && state.phase === 'complete' && state.guestReturnTo === '/lobby' ? ' guest-deck-complete-screen' : ''} box-border min-h-svh px-8 pb-12 text-[#f2e8d2] max-[680px]:px-4 max-[680px]:pb-8`}>
+    <main className={`opening-screen${usesGlobalNavbar || isLocalSelection ? ' has-global-navbar' : ''}${isLocalSelection ? ' local-selection-screen' : ''}${isLocalSelection && ['selection', 'handoff', 'mulligan-handoff', 'complete'].includes(state.phase) ? ' selection-flow-centered-screen' : ''}${isLocalSelection && state.phase === 'complete' ? ' ready-to-start-screen' : ''}${pvpDeckBuilderOnly && state.phase === 'deck-handoff' ? ' deck-handoff-screen' : ''}${guestDeckOnly && state.phase === 'complete' && state.guestReturnTo === '/lobby' ? ' guest-deck-complete-screen' : ''} box-border min-h-svh px-8 pb-12 text-[#f2e8d2] max-[680px]:px-4 max-[680px]:pb-8`}>
       {!usesGlobalNavbar && <InGameNavbar
         variant="preparation"
         isExit={showExitButton}
@@ -635,7 +635,7 @@ export function InitialSelectionPage({ playerNames, aiDifficulty, playerDeck, pl
         <div className="deck-card-preview-backdrop" onClick={() => setPreviewCard(null)}>
           <section className="deck-card-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="deck-card-preview-title" onClick={(event) => event.stopPropagation()}>
             <button className="deck-card-preview-close" type="button" aria-label="Cerrar detalles" onClick={() => setPreviewCard(null)}>×</button>
-            <img src={getCardArtwork(previewCard.kind)} alt={`Ilustración de ${previewCard.name}`} />
+            <img src={getCardArtwork(previewCard.kind)} alt={`Ilustración de ${previewCard.name}`} data-card-kind={previewCard.kind} />
             <div className="deck-card-preview-info">
               <p className="opening-eyebrow">Detalles de la carta</p>
               <h2 id="deck-card-preview-title">{previewCard.name}</h2>

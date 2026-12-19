@@ -5,6 +5,7 @@ import { AstaSwordManaziaLogo } from './AstaSwordManaziaLogo'
 import { GuestProfile } from './GuestProfile'
 import { GameSoundToggle } from './GameSoundToggle'
 import { ArrowBackIcon } from './ArrowBackIcon'
+import { WhiteFlagIcon } from './WhiteFlagIcon'
 import playerAIcon from '../assets/images/ui/player-a.svg'
 import playerBIcon from '../assets/images/ui/player-b.svg'
 
@@ -71,11 +72,11 @@ export function InGameNavbar(props: InGameNavbarProps) {
     return createPortal(
       <div className="duel-settings-backdrop" onClick={() => setSettingsOpen(false)}>
         <section className="duel-settings-dialog" role="dialog" aria-modal="true" aria-labelledby="duel-settings-title" onClick={(event) => event.stopPropagation()}>
-          <button className="duel-settings-close" type="button" aria-label="Cerrar ajustes" onClick={() => setSettingsOpen(false)}>×</button>
+          <button className="duel-settings-close" type="button" aria-label="Cerrar ajustes" onClick={() => setSettingsOpen(false)}>Ã—</button>
           <p className="duel-surrender-eyebrow">Partida local</p>
           <h2 id="duel-settings-title">Ajustes</h2>
           <div className="duel-settings-sound-row">
-            <div><strong>Sonido</strong><span>Controla la música y los efectos del juego.</span></div>
+            <div><strong>Sonido</strong><span>Controla la mÃºsica y los efectos del juego.</span></div>
             <GameSoundToggle />
           </div>
           {props.canPause && (
@@ -105,7 +106,7 @@ export function InGameNavbar(props: InGameNavbarProps) {
     return (
       <header className="duel-header relative z-[2] grid h-[66px] grid-cols-[1fr_auto_1fr] items-center">
         <div className="duel-exit-controls">
-          <button className="duel-exit" type="button" onClick={() => setSurrenderConfirmOpen(true)}><span className="duel-exit-icon" aria-hidden="true">×</span>Rendirse</button>
+          <button className="duel-exit" type="button" onClick={() => setSurrenderConfirmOpen(true)}><WhiteFlagIcon />Rendirse</button>
           <button className="duel-settings-button" type="button" onClick={() => setSettingsOpen(true)} aria-label="Abrir ajustes" title="Ajustes">
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
               <path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm0-6v2m0 15v2m9.5-9.5h-2m-15 0h-2m16.22-6.72-1.42 1.42M6.7 17.3l-1.42 1.42m13.44 0-1.42-1.42M6.7 6.7 5.28 5.28" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" />
@@ -124,18 +125,34 @@ export function InGameNavbar(props: InGameNavbarProps) {
   }
 
   return (
-    <header className="opening-header mx-auto grid h-[76px] w-full max-w-[1320px] grid-cols-[1fr_auto_1fr] items-center">
-      <button
-        type="button"
-        onClick={() => props.isExit ? setSurrenderConfirmOpen(true) : props.onBack()}
-        className={`opening-back opening-back-button${props.isExit ? ' opening-exit-button' : ''}`}
-      >{props.isExit ? <><span aria-hidden="true">×</span> Salir de la partida</> : <><ArrowBackIcon />{props.backLabel}</>}</button>
-      <Link to="/" className="opening-brand"><AstaSwordManaziaLogo /></Link>
-      <div className="opening-navbar-account">
-        <span className="opening-phase-label">{props.phaseLabel}</span>
-        <GuestProfile name={props.profileName} playerIndex={props.playerIndex} />
+    <nav className="fixed max-[600px]:absolute pointer-events-none inset-x-0 top-0 z-[1000] w-full" aria-label="Navegación principal">
+      <div className="mx-auto grid h-[78px] w-[calc(100%-64px)] max-w-[1312px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center box-border max-[600px]:h-[68px] max-[600px]:w-[calc(100%-32px)]">
+        <button
+          type="button"
+          onClick={() => props.isExit ? setSurrenderConfirmOpen(true) : props.onBack()}
+          className={`pointer-events-auto flex h-[36px] w-max max-w-[calc((100%-120px)/2)] cursor-pointer appearance-none box-border items-center justify-self-start gap-[7px] overflow-hidden rounded-[3px] border px-[13px] text-left font-[Cinzel,Georgia,serif] text-[11px] leading-none tracking-[.04em] shadow-[inset_0_1px_rgb(255_231_184_/_9%),0_3px_10px_rgb(0_0_0_/_24%)] transition-[color,border-color,background,transform] duration-[180ms] whitespace-nowrap hover:-translate-y-px focus-visible:outline-2 focus-visible:outline-offset-[3px] max-[600px]:h-[32px] max-[600px]:px-[5px] max-[600px]:text-[8px] ${props.isExit ? 'border-[rgb(210_90_90_/_72%)] bg-[linear-gradient(180deg,rgb(140_38_38_/_58%),rgb(45_16_16_/_88%))] text-[#f0c8c8] hover:border-[#e06b6b] hover:bg-[linear-gradient(180deg,rgb(170_48_48_/_72%),rgb(60_20_20_/_94%))] hover:text-[#ffd6d6] focus-visible:outline-[#e06b6b]' : 'border-[rgb(188_150_91_/_66%)] bg-[linear-gradient(180deg,rgb(91_69_37_/_48%),rgb(27_24_20_/_82%))] text-[#e2d1b1] hover:border-[#e0b86f] hover:bg-[linear-gradient(180deg,rgb(126_91_39_/_62%),rgb(43_33_22_/_92%))] hover:text-[#ffe0a0] focus-visible:outline-[#e5bd73]'}`}
+        >{props.isExit ? <>Salir de la partida</> : <><ArrowBackIcon /><span className="back-label-full">{props.backLabel}</span><span className="back-label-mobile">Volver</span></>}</button>
+        <Link to="/" className="site-navbar-brand pointer-events-auto justify-self-center no-underline" aria-label="Manazia, inicio"><AstaSwordManaziaLogo /></Link>
+        <div className="pointer-events-auto justify-self-end flex items-center gap-[14px] max-[600px]:gap-[6px]">
+          <span className="opening-phase-label">{(() => {
+            const parts = props.phaseLabel.split(' VS ')
+            if (parts.length !== 2) return props.phaseLabel
+            const left = parts[0].trim()
+            const rightRaw = parts[1].trim()
+            const right = rightRaw.startsWith('IA') ? 'IA' : (rightRaw.split('—')[0].trim() || rightRaw)
+            return <><span className="opening-phase-side">{left}</span><span className="opening-phase-vs">VS</span><span className="opening-phase-side">{right}</span></>
+          })()}</span>
+          <GuestProfile name={props.profileName} playerIndex={props.playerIndex} />
+        </div>
+      </div>
+      <div className="relative mx-auto h-px w-[calc(100%-64px)] max-w-[1312px] bg-[linear-gradient(90deg,#67502d,#312b22_22%,#6a5a3a_36%,#f3973d_50%,#6a5a3a_64%,#312b22_78%,#67502d)] max-[600px]:w-[calc(100%-32px)]" aria-hidden="true">
+        <span className="absolute -top-1 left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 bg-[#f49332]" />
       </div>
       {props.isExit && renderExitConfirmation(props.onBack, 'leave')}
-    </header>
+    </nav>
   )
 }
+
+
+
+
