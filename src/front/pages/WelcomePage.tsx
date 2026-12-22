@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import welcomeArtwork from '../assets/images/backgrounds/manazia-login-page.jpg'
 import welcomeBackgroundVideo from '../assets/videos/backgrounds/manazia-login-page.mp4'
 import { PaypalDonationButton } from '../components/PaypalDonationButton'
+import { CopyrightFooter } from '../components/CopyrightFooter'
 
 export function WelcomePage() {
   return (
@@ -25,6 +26,7 @@ export function WelcomePage() {
       </section>
       <span className="screen-corner corner-left" aria-hidden="true" />
       <span className="screen-corner corner-right" aria-hidden="true" />
+      <CopyrightFooter />
     </main>
   )
 }

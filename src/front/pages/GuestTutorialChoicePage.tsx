@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom'
+import { CopyrightFooter } from '../components/CopyrightFooter'
 import tutorialArtwork from '../assets/images/backgrounds/background-tutorial.jpg'
 import tutorialBackgroundVideo from '../assets/videos/backgrounds/background-tutorial.mp4'
 
@@ -21,6 +22,7 @@ export function GuestTutorialChoicePage() {
           <button className="action-button action-primary" type="button" onClick={() => navigate('/tutorial', { state: { source: 'guest-entry' } })}>Hacer el tutorial</button>
         </div>
       </section>
+      <CopyrightFooter />
     </main>
   )
 }
