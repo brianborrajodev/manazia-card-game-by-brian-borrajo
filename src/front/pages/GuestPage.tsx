@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom'
+import { CopyrightFooter } from '../components/CopyrightFooter'
 import guestModalBackgroundVideo from '../assets/videos/backgrounds/background-invitado-modal.mp4'
 import guestModalPoster from '../assets/images/backgrounds/background-invitado-modal.jpeg'
 import { GUEST_DECKS_STORAGE_KEY } from './InitialSelectionPage'
@@ -19,6 +20,7 @@ export function GuestPage() {
         </div>
         <p className="guest-deck-notice">Como invitado, solo podrás jugar modos locales. Tu mazo estará disponible solo durante esta sesión.</p>
       </section>
+      <CopyrightFooter />
     </main>
   )
 }

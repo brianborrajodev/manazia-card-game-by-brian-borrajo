@@ -913,3 +913,21 @@
 }
 .paypal-donation-modal .paypal-donation-submit:hover:not(:disabled),
 .welcome-donation .paypal-donation-submit:hover:not(:disabled) { filter: brightness(1.1); }
+.site-copyright-footer {
+  position: fixed;
+  z-index: 10;
+  bottom: 10px;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  transform: translateX(-50%);
+  color: rgb(222 206 178 / 72%);
+  font: 600 10px 'Cinzel', Georgia, serif;
+  letter-spacing: .06em;
+  text-align: center;
+  pointer-events: none;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 85%);
+}
+@media (max-width: 560px) {
+  .site-copyright-footer { font-size: 9px; bottom: 8px; }
+}
