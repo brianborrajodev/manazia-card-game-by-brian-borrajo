@@ -694,6 +694,7 @@
     padding-bottom: 24px;
   }
   .welcome-background-video { transform: none; }
+  .welcome-screen .screen-corner { display: none; }
   nav[aria-label='Navegación principal'] > div:first-child {
     position: relative;
     grid-template-columns: minmax(0, 1fr) 38px;
@@ -774,7 +775,7 @@
   .mode-copy { padding: 0 18px 18px; }
   .mode-copy h2 { font-size: 23px; }
   .mode-copy > p:not(.mode-kicker) { min-height: 0; margin: 8px 0 14px; }
-  .lobby-footer { margin-top: 30px; font-size: 8px; letter-spacing: .08em; }
+  .lobby-footer { position: static; width: max-content; margin: 30px auto 24px; font-size: 8px; letter-spacing: .08em; transform: none; }
   .lobby-footer::before, .lobby-footer::after { width: 24px; }
   .setup-card { width: calc(100% - 32px); padding: 28px 22px; }
   .account-decks-panel { width: calc(100% - 32px); padding: 26px 18px; }
@@ -930,4 +931,20 @@
 }
 @media (max-width: 560px) {
   .site-copyright-footer { font-size: 9px; bottom: 8px; }
+}
+
+@media (max-width: 560px) {
+  .lobby-screen .lobby-copyright-footer {
+    position: static;
+    width: max-content;
+    max-width: calc(100vw - 24px);
+    margin: 18px auto 12px;
+    transform: none;
+    color: rgb(222 206 178 / 72%);
+    font: 600 9px 'Cinzel', Georgia, serif;
+    letter-spacing: .06em;
+    text-align: center;
+    pointer-events: none;
+    text-shadow: 0 1px 4px rgb(0 0 0 / 85%);
+  }
 }
