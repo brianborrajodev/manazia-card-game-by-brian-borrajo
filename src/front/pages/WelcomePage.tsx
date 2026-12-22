@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import welcomeArtwork from '../assets/images/backgrounds/manazia-login-page.jpg'
 import welcomeBackgroundVideo from '../assets/videos/backgrounds/manazia-login-page.mp4'
+import { PaypalDonationButton } from '../components/PaypalDonationButton'
 
 export function WelcomePage() {
   return (
@@ -19,6 +20,7 @@ export function WelcomePage() {
             <Link className="action-button action-secondary" to="/login">Iniciar sesión / Registrarse</Link>
             <div className="welcome-coming-soon" role="note">Próximamente</div>
           </div>
+          <PaypalDonationButton className="welcome-donation" />
         </nav>
       </section>
       <span className="screen-corner corner-left" aria-hidden="true" />

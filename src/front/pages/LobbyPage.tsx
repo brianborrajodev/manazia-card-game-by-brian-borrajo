@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import { Link } from 'react-router-dom'
+import { PaypalDonationButton } from '../components/PaypalDonationButton'
 import modeSelectorBackgroundVideo from '../assets/videos/backgrounds/mode-selector-bg.mp4'
 import modeSelectorPoster from '../assets/images/backgrounds/mode-selector-bg.jpg'
 import tutorialModeVideo from '../assets/videos/backgrounds/background-tutorial.mp4'
@@ -108,6 +109,7 @@ export function LobbyPage() {
           </Link>
         </div>
         <footer className="lobby-footer">Domina los elementos. Escribe tu destino.</footer>
+        <PaypalDonationButton className="lobby-donation" />
       </section>
     </main>
   )
