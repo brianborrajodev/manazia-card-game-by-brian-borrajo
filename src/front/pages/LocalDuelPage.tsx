@@ -13,6 +13,7 @@ import playerAIcon from '../assets/images/ui/player-a.svg'
 import playerBIcon from '../assets/images/ui/player-b.svg'
 import '../styles/LocalDuelPage.css'
 
+
 type Unit = InitialCard & { currentHealth: number; summoningSick: boolean; attackedThisTurn: boolean }
 type CardFaceUnit = InitialCard & { currentHealth?: number }
 type DeadUnit = Unit & { damageReceived: number; sourceName: string; playerIndex: 0 | 1 }
@@ -32,49 +33,65 @@ const TUTORIAL_STEPS = [
   {
     title: 'La vida de los cristales',
     description: 'Este número muestra la vida del cristal rival. Si llega a 0, ganas; si el tuyo llega a 0, pierdes.',
+    mobileDescription: 'Si el cristal rival llega a 0, ganas. Si el tuyo llega a 0, pierdes.',
     example: 'El rival empieza con 30 VIDA: debes reducirla a 0.',
+    mobileExample: 'Ambos empiezan con 30 de vida.',
     target: '.opponent-player .duel-hero-vital',
   },
   {
     title: 'El reloj del turno',
     description: 'Tienes 60 segundos para jugar. Si el reloj llega a cero, el turno termina automáticamente.',
+    mobileDescription: 'Tienes 60 segundos por turno. Si llega a 0, el turno termina solo.',
     example: '01:00 = un minuto disponible.',
+    mobileExample: '01:00 = 1 minuto.',
     target: '.duel-utility-timer',
   },
   {
     title: 'Tu mano y tu mazo',
     description: 'Aquí ves cuántas cartas tienes en la mano; puedes tener hasta 9. El contador de tu mazo indica cuántas cartas te quedan por robar.',
+    mobileDescription: 'Puedes tener hasta 9 cartas en mano. El mazo muestra cuántas te quedan.',
     example: 'MANO 3/9 = tienes 3 cartas y puedes llegar a 9.',
+    mobileExample: 'MANO 3/9 = 3 cartas en mano.',
     target: '.duel-hand-counter',
   },
   {
     title: 'Tu contador de maná',
     description: 'El número grande indica el maná disponible y el pequeño el máximo. Empiezas con 1/1. Al comenzar cada uno de tus turnos, el máximo aumenta en 1 hasta 12 y se recarga; lo que no gastes no se acumula.',
+    mobileDescription: 'El maná paga cartas. Sube 1 por turno hasta 12 y se recarga al inicio.',
     example: 'Con 1/1 puedes pagar una carta de coste 1.',
-    target: '.duel-utility-own-mana',
+    mobileExample: '1/1 permite jugar una carta de coste 1.',
+    target: '.duel-utility-own-mana, .own-player .duel-mobile-mana',
   },
   {
     title: '¿Puedo jugar esta carta?',
     description: 'La llama azul muestra el coste. Las cartas con brillo dorado cuestan lo que puedes pagar; las apagadas requieren más maná. También necesitas que sea tu turno y tener espacio en el campo.',
+    mobileDescription: 'La llama azul es el coste. Si brilla, puedes jugarla; si no, te falta maná.',
     example: 'Tienes 1 maná: Asta (1) sí; Yuno (2) todavía no.',
+    mobileExample: 'Con 1 maná: Asta sí, Yuno no.',
     target: '.duel-hand-card:nth-child(1) .hand-card-cost',
   },
   {
     title: 'Invoca una carta',
     description: 'Arrastra una carta dorada desde tu mano hasta tu lado del campo. Al soltarla, se paga su coste y aparece allí. Puedes tener hasta 6 unidades; una recién invocada espera hasta tu siguiente turno para atacar.',
+    mobileDescription: 'Toca una carta jugable y luego tu campo. En PC se arrastra. Máximo 6 unidades.',
     example: 'Arrastra Asta (coste 1) hasta este espacio.',
+    mobileExample: 'Toca Asta y luego tu campo.',
     target: '.own-row',
   },
   {
     title: 'Lee sus estadísticas',
     description: 'El puño indica el ataque y el corazón la vida de la carta. Haz clic en una carta de tu mano para consultar sus detalles y habilidad; verla no gasta maná.',
+    mobileDescription: 'El puño es ataque y el corazón es vida. Toca una carta para ver sus detalles.',
     example: 'Asta tiene 1 de ataque y 3 de vida.',
+    mobileExample: 'Asta: 1 ataque, 3 vida.',
     target: '.duel-hand-card:nth-child(1) .hand-card-stats',
   },
   {
     title: 'Ataca y termina el turno',
     description: 'Selecciona una unidad aliada que ya pueda atacar y luego elige una unidad enemiga o el cristal rival. Terminar el turno resuelve los ataques y la IA juega después.',
+    mobileDescription: 'Elige una unidad lista, apunta al enemigo o al cristal y pulsa Terminar turno.',
     example: 'Unidad lista → objetivo rival → Terminar turno.',
+    mobileExample: 'Unidad → objetivo → Terminar turno.',
     target: '.duel-midline-end-turn',
   },
 ] as const
@@ -104,6 +121,7 @@ type DuelState = {
   message: string
   lastMove: string
   capacityWarningToken: number
+  fatigueDamageNotice: { amount: number; playerIndex: 0 | 1; token: number } | null
   burnedDrawEvent: BurnedDrawEvent | null
   drawnCardEvent: DrawCardEvent | null
   deathHistory: DeathRecord[]
@@ -331,6 +349,10 @@ function nextTurn(state: DuelState, players: [DuelPlayer, DuelPlayer]): DuelStat
     ? players[nextPlayer].deck[players[nextPlayer].deck.length - 1]
     : null
   const burnedDraw = burnedDrawCard !== null
+  const fatigueDamage = players[nextPlayer].deck.length === 0 ? players[nextPlayer].fatigue + 1 : 0
+  const fatigueDamageNotice = fatigueDamage > 0
+    ? { amount: fatigueDamage, playerIndex: nextPlayer, token: (state.fatigueDamageNotice?.token ?? 0) + 1 }
+    : state.fatigueDamageNotice
   const burnedCardsByPlayer = [...state.burnedCardsByPlayer] as [number, number]
   if (burnedDraw) burnedCardsByPlayer[nextPlayer] += 1
   const deathHistory = burnedDrawCard
@@ -353,6 +375,7 @@ function nextTurn(state: DuelState, players: [DuelPlayer, DuelPlayer]): DuelStat
       deathHistory,
       burnedDrawEvent: burnedDrawCard ? { card: burnedDrawCard, turn: state.turn + 1 } : null,
       drawnCardEvent: drawnCard ? { card: drawnCard, turn: state.turn + 1 } : null,
+      fatigueDamageNotice,
       phase: 'ending',
       winner: state.currentPlayer,
       attacks: [],
@@ -366,13 +389,16 @@ function nextTurn(state: DuelState, players: [DuelPlayer, DuelPlayer]): DuelStat
     ...state, players: nextPlayers, currentPlayer: nextPlayer, turn: state.turn + 1,
     effectDamageByPlayer, burnedCardsByPlayer, turnElapsedSecondsByPlayer,
     deathHistory,
+    fatigueDamageNotice,
     burnedDrawEvent: burnedDrawCard ? { card: burnedDrawCard, turn: state.turn + 1 } : null,
     drawnCardEvent: drawnCard ? { card: drawnCard, turn: state.turn + 1 } : null,
     timer: 60, phase: 'turn', attacks: [], resolutionIndex: 0,
     selectedAttackerId: null, selectedFrom: null, pendingYuno: false, pendingYunoUnitId: null,
-    message: burnedDraw
-      ? `Turno de ${nextPlayers[nextPlayer].name}. La carta robada se rompió porque la mano ya tenía ${MAX_HAND_SIZE} cartas.`
-      : `Turno de ${nextPlayers[nextPlayer].name}. Roba una carta y prepara tus acciones.`,
+    message: fatigueDamage > 0
+      ? `Turno de ${nextPlayers[nextPlayer].name}. No tienes cartas en el mazo y pierdes ${fatigueDamage} de vida.`
+      : burnedDraw
+        ? `Turno de ${nextPlayers[nextPlayer].name}. La carta robada se rompió porque la mano ya tenía ${MAX_HAND_SIZE} cartas.`
+        : `Turno de ${nextPlayers[nextPlayer].name}. Roba una carta y prepara tus acciones.`,
   }
 }
 
@@ -411,6 +437,7 @@ function createState({ initialPlayers, aiDifficulty, developerMode = false, tuto
       : aiDifficulty ? `Empieza ${started[first].name}. Prepara tu primer turno.` : `Empieza ${started[first].name}, elegido al azar.`,
     lastMove: 'La partida acaba de comenzar.',
     capacityWarningToken: 0,
+    fatigueDamageNotice: null,
     burnedDrawEvent: null,
     drawnCardEvent: null,
     deathHistory: [],
@@ -1248,11 +1275,15 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
   const [banishingUnitId, setBanishingUnitId] = useState<string | null>(null)
   const [dismissedCapacityWarning, setDismissedCapacityWarning] = useState(0)
   const [deathPreview, setDeathPreview] = useState<DeathRecord | null>(null)
+  const [mobileHistoryOpen, setMobileHistoryOpen] = useState(false)
   const deathHistoryRef = useRef<HTMLDivElement>(null)
   const tutorialGuideDialogRef = useRef<HTMLElement>(null)
   const [draggingCardId, setDraggingCardId] = useState<string | null>(null)
   const [boardDropActive, setBoardDropActive] = useState(false)
   const [dropInsertionIndex, setDropInsertionIndex] = useState<number | null>(null)
+  const [selectedHandCardId, setSelectedHandCardId] = useState<string | null>(null)
+  const [isCoarsePointer, setIsCoarsePointer] = useState(() => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse), (max-width: 900px)').matches)
+
   const duelBoardRef = useRef<HTMLElement>(null)
   const opponentPlayerHeaderRef = useRef<HTMLDivElement>(null)
   const duelMidlineRef = useRef<HTMLDivElement>(null)
@@ -1261,6 +1292,9 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
   const drawDeckRef = useRef<HTMLDivElement>(null)
   const handContainerRef = useRef<HTMLDivElement>(null)
   const drawnCards = useRef(new Map<string, HTMLButtonElement>())
+  const suppressNextCardClickRef = useRef(false)
+  const touchDragRef = useRef<{ cardId: string; startX: number; startY: number; dragging: boolean; offsetX: number; offsetY: number } | null>(null)
+  const [touchDragGhost, setTouchDragGhost] = useState<{ card: InitialCard; x: number; y: number; offsetX: number; offsetY: number } | null>(null)
   const units = useRef(new Map<string, HTMLButtonElement>())
   const heroes = useRef(new Map<number, HTMLElement>())
   const entryStrikeIndex = useRef(0)
@@ -1271,11 +1305,27 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
   const drawCardAnimationIndex = useRef(0)
   const attackTiming = useRef<AttackTiming | null>(null)
   const pausedRef = useRef(tutorialMode)
+
+  useEffect(() => {
+    const media = window.matchMedia('(pointer: coarse), (max-width: 900px)')
+    const update = () => setIsCoarsePointer(media.matches)
+    update()
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [])
+
   const active = state.players[state.currentPlayer]
   const isBoardAtCapacity = active.board.length >= MAX_BOARD_UNITS
   const enemyIndex = (1 - state.currentPlayer) as 0 | 1
   const enemy = state.players[enemyIndex]
   const isAiTurn = Boolean(aiDifficulty && state.currentPlayer === 1)
+
+  const selectedHandCard = selectedHandCardId
+    && state.phase === 'turn'
+    && !isAiTurn
+    ? active.hand.find((card) => card.id === selectedHandCardId) ?? null
+    : null
+
   const displayedHandPlayer = isAiTurn ? state.players[0] : active
   const upperPlayer = isAiTurn ? active : enemy
   const lowerPlayer = isAiTurn ? enemy : active
@@ -1313,7 +1363,11 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
     if (!tutorialGuideOpen) return
     let frame = 0
     const updateLayout = () => {
-      const target = document.querySelector<HTMLElement>(TUTORIAL_STEPS[tutorialStep].target)
+      // Algunos pasos tienen varios selectores (p. ej. versión escritorio y móvil): se usa el primero visible.
+      const target = Array.from(document.querySelectorAll<HTMLElement>(TUTORIAL_STEPS[tutorialStep].target)).find((element) => {
+        const bounds = element.getBoundingClientRect()
+        return bounds.width > 0 && bounds.height > 0
+      }) ?? null
       const dialog = tutorialGuideDialogRef.current
       if (!target || !dialog) {
         setTutorialGuideLayout(null)
@@ -1466,11 +1520,14 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
     const opponentHeader = opponentPlayerHeaderRef.current
     if (!midline || !utility || !opponentHeader) return
 
+    // Las variables se comparten con el tablero: el contador del mazo se alinea con el cristal.
+    const layoutRoot = utility.closest<HTMLElement>('.duel-screen') ?? document.documentElement
+
     const updateDividerPosition = () => {
       const bounds = midline.getBoundingClientRect()
       const opponentBounds = opponentHeader.getBoundingClientRect()
-      utility.style.setProperty('--duel-divider-y', `${bounds.top + bounds.height / 2}px`)
-      utility.style.setProperty('--duel-opponent-row-y', `${opponentBounds.top + opponentBounds.height / 2}px`)
+      layoutRoot.style.setProperty('--duel-divider-y', `${bounds.top + bounds.height / 2}px`)
+      layoutRoot.style.setProperty('--duel-opponent-row-y', `${opponentBounds.top + opponentBounds.height / 2}px`)
     }
     const observer = new ResizeObserver(updateDividerPosition)
     observer.observe(midline)
@@ -1733,13 +1790,83 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
       && card.mana <= active.mana
   }
 
-  function updateDropInsertionIndex(clientX: number) {
+  function getDropInsertionIndex(clientX: number) {
     const nextIndex = active.board.findIndex((unit) => {
       const bounds = units.current.get(getUnitElementKey(state.currentPlayer, unit.id))?.getBoundingClientRect()
       return bounds ? clientX < bounds.left + bounds.width / 2 : false
     })
-    const insertionIndex = nextIndex < 0 ? active.board.length : nextIndex
+    return nextIndex < 0 ? active.board.length : nextIndex
+  }
+
+  function updateDropInsertionIndex(clientX: number) {
+    const insertionIndex = getDropInsertionIndex(clientX)
     setDropInsertionIndex((previous) => previous === insertionIndex ? previous : insertionIndex)
+  }
+
+  function beginTouchDrag(card: InitialCard, event: PointerEvent<HTMLButtonElement>) {
+    if (!isCoarsePointer || isAiTurn || !canPlayFromHand(card)) return
+    if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return
+    const bounds = event.currentTarget.getBoundingClientRect()
+    touchDragRef.current = {
+      cardId: card.id,
+      startX: event.clientX,
+      startY: event.clientY,
+      dragging: false,
+      offsetX: event.clientX - bounds.left,
+      offsetY: event.clientY - bounds.top,
+    }
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+
+  function moveTouchDrag(event: PointerEvent<HTMLElement>) {
+    const drag = touchDragRef.current
+    if (!drag) return
+    const card = active.hand.find((item) => item.id === drag.cardId)
+    if (!card || !canPlayFromHand(card)) {
+      touchDragRef.current = null
+      setTouchDragGhost(null)
+      setDraggingCardId(null)
+      setBoardDropActive(false)
+      setDropInsertionIndex(null)
+      return
+    }
+    const moved = Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) >= 10
+    if (!drag.dragging) {
+      if (!moved) return
+      drag.dragging = true
+      suppressNextCardClickRef.current = true
+      setDraggingCardId(card.id)
+      setSelectedHandCardId(card.id)
+    }
+    setTouchDragGhost({ card, x: event.clientX, y: event.clientY, offsetX: drag.offsetX, offsetY: drag.offsetY })
+    const boardBounds = duelBoardRef.current?.getBoundingClientRect()
+    const overBoard = boardBounds
+      ? event.clientX >= boardBounds.left && event.clientX <= boardBounds.right && event.clientY >= boardBounds.top && event.clientY <= boardBounds.bottom
+      : false
+    setBoardDropActive(overBoard)
+    if (overBoard) updateDropInsertionIndex(event.clientX)
+    else setDropInsertionIndex(null)
+  }
+
+  function endTouchDrag(event: PointerEvent<HTMLElement>) {
+    const drag = touchDragRef.current
+    if (!drag) return
+    const card = active.hand.find((item) => item.id === drag.cardId)
+    const wasDragging = drag.dragging
+    const boardBounds = duelBoardRef.current?.getBoundingClientRect()
+    const droppedOnBoard = boardBounds
+      ? event.clientX >= boardBounds.left && event.clientX <= boardBounds.right && event.clientY >= boardBounds.top && event.clientY <= boardBounds.bottom
+      : false
+    touchDragRef.current = null
+    setTouchDragGhost(null)
+    if (!wasDragging) return
+    if (droppedOnBoard && card && canPlayFromHand(card)) {
+      playCard(card, getDropInsertionIndex(event.clientX))
+      setSelectedHandCardId(null)
+    }
+    setDraggingCardId(null)
+    setBoardDropActive(false)
+    setDropInsertionIndex(null)
   }
 
   function dropCardOnBoard(event: DragEvent<HTMLElement>) {
@@ -1753,6 +1880,7 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
     setDraggingCardId(null)
     setBoardDropActive(false)
     setDropInsertionIndex(null)
+    setSelectedHandCardId(null)
   }
 
   function getUnitEffectClasses(unit: Unit): string {
@@ -1906,8 +2034,8 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
         }}
         key={unit.id}
         type="button"
-        aria-describedby={effectTooltipId}
-        className={`duel-unit has-effect-tooltip kind-${unit.kind}${unit.taunt ? ' unit-taunt' : ''}${canAttack(unit) && isOwn ? ' unit-ready' : ''}${shouldPromptAttack ? ' unit-ready-attention' : ''}${isSelected ? ' unit-selected' : ''}${isPlanned ? ' unit-planned' : ''}${canTarget ? ' unit-targetable' : ''}${isCurrentAttacker ? ' unit-attacking' : ''}${hideAttackerDuringFlight ? ' unit-attack-hidden' : ''}${isCurrentTarget ? ' unit-hit' : ''}${isCurrentDeath ? ' unit-doomed' : ''}${hasArmorAura ? ' unit-armored' : ''}${isShieldBreaking ? ' unit-shield-breaking' : ''}${isPendingEntryAttack ? ' unit-entry-pending' : ''}${unit.silenced ? ' unit-silenced' : ''}${(unit.poisonTurns ?? 0) > 0 ? ' unit-poisoned' : ''}${(unit.burnTurns ?? 0) > 0 ? ' unit-burned' : ''}${(unit.rootedTurns ?? 0) > 0 ? ' unit-rooted' : ''}${(unit.frozenTurns ?? 0) > 0 ? ' unit-frozen' : ''}${hasEffectImmunity(unit) ? ' unit-immune' : ''}${unit.chainedTargetId ? ' unit-chained' : ''}${isBanishing ? ' unit-banishing' : ''}`}
+        aria-describedby={isCoarsePointer ? undefined : effectTooltipId}
+        className={`duel-unit ${isCoarsePointer ? '' : 'has-effect-tooltip '}kind-${unit.kind}${unit.taunt ? ' unit-taunt' : ''}${canAttack(unit) && isOwn ? ' unit-ready' : ''}${shouldPromptAttack ? ' unit-ready-attention' : ''}${isSelected ? ' unit-selected' : ''}${isPlanned ? ' unit-planned' : ''}${canTarget ? ' unit-targetable' : ''}${isCurrentAttacker ? ' unit-attacking' : ''}${hideAttackerDuringFlight ? ' unit-attack-hidden' : ''}${isCurrentTarget ? ' unit-hit' : ''}${isCurrentDeath ? ' unit-doomed' : ''}${hasArmorAura ? ' unit-armored' : ''}${isShieldBreaking ? ' unit-shield-breaking' : ''}${isPendingEntryAttack ? ' unit-entry-pending' : ''}${unit.silenced ? ' unit-silenced' : ''}${(unit.poisonTurns ?? 0) > 0 ? ' unit-poisoned' : ''}${(unit.burnTurns ?? 0) > 0 ? ' unit-burned' : ''}${(unit.rootedTurns ?? 0) > 0 ? ' unit-rooted' : ''}${(unit.frozenTurns ?? 0) > 0 ? ' unit-frozen' : ''}${hasEffectImmunity(unit) ? ' unit-immune' : ''}${unit.chainedTargetId ? ' unit-chained' : ''}${isBanishing ? ' unit-banishing' : ''}`}
         disabled={disabled}
         onAnimationEnd={(event) => {
           if (event.target !== event.currentTarget || event.animationName !== 'banish-collapse' || !isBanishing) return
@@ -1937,18 +2065,20 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
         }}
       >
         {renderUnitFace(unit, { armorToDisplay, isCurrentTarget, isProjectedLethal, isProjectedAttackerDeath, isPlanned })}
-        <span
-          id={effectTooltipId}
-          className="duel-effect-tooltip duel-effect-tooltip-above"
-          role="tooltip"
-        >
-          <strong>{unit.name} · Efectos</strong>
-          {effectDetails.map((detail) => (
-            <span className="duel-effect-tooltip-entry" key={detail.name}>
-              <b>{detail.name}:</b> {detail.description}
-            </span>
-          ))}
-        </span>
+        {!isCoarsePointer && (
+          <span
+            id={effectTooltipId}
+            className="duel-effect-tooltip duel-effect-tooltip-above"
+            role="tooltip"
+          >
+            <strong>{unit.name} · Efectos</strong>
+            {effectDetails.map((detail) => (
+              <span className="duel-effect-tooltip-entry" key={detail.name}>
+                <b>{detail.name}:</b> {detail.description}
+              </span>
+            ))}
+          </span>
+        )}
       </button>
     )
   }
@@ -2041,6 +2171,31 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
         <img className="duel-burned-draw-fragment duel-burned-draw-fragment-bottom" src={getCardArtwork(card.kind)} alt="" />
       </div>
     )
+  }
+
+  function renderDeathHistoryEntries(onSelect?: () => void) {
+    if (state.deathHistory.length === 0) {
+      return <p className="duel-history-empty">Las cartas derrotadas aparecerán aquí.</p>
+    }
+    return state.deathHistory.map((record, index) => (
+      <button
+        className="duel-history-entry"
+        type="button"
+        key={`${record.id}-${index}`}
+        onClick={() => {
+          setDeathPreview(record)
+          onSelect?.()
+        }}
+        aria-label={`Ver información de la baja de ${record.card.name}`}
+      >
+        <img src={getCardArtwork(record.card.kind)} alt="" />
+        <div className="duel-history-entry-copy">
+          <strong>{record.card.name}</strong>
+          <span>{record.playerName} · Turno {record.turn}</span>
+          <small>{getDeathCauseSummary(record)}</small>
+        </div>
+      </button>
+    ))
   }
 
   const breakingPlayerIndex = state.surrenderedPlayerIndex
@@ -2140,8 +2295,13 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
       className={`duel-screen${!aiDifficulty && !developerMode ? ' duel-pvp-mode' : ''}${state.phase === 'ending' ? ' duel-ending' : ''}${isPaused && resumeCountdown === null ? ' is-paused' : ''} relative box-border flex h-screen h-dvh min-h-0 flex-col overflow-hidden px-7 py-0 text-[#efe6d5] max-[680px]:px-[10px]`}
       onPointerMove={onPointerMove}
       onClick={(event) => {
-        if (!state.selectedAttackerId) return
         const target = event.target instanceof Element ? event.target : null
+        if (selectedHandCard) {
+          if (!target?.closest('.duel-hand-card, .duel-board, .duel-card-preview-backdrop, .duel-mobile-summon-hint')) {
+            setSelectedHandCardId(null)
+          }
+        }
+        if (!state.selectedAttackerId) return
         if (target?.closest('.enemy-row .duel-unit, button.duel-hero, .own-row .duel-unit, .duel-secondary-button, .duel-end-turn')) return
         setAimTargetValid(false)
         dispatch({ type: 'CANCEL_SELECTION' })
@@ -2150,6 +2310,13 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
       {showCapacityWarning && (
         <div className="duel-capacity-notice-overlay" role="alert">
           <div className="duel-capacity-notice">No puedes tener más de 6 cartas en el campo.</div>
+        </div>
+      )}
+      {state.fatigueDamageNotice && (
+        <div key={state.fatigueDamageNotice.token} className="duel-capacity-notice-overlay duel-fatigue-notice-overlay" role="alert">
+          <div className="duel-capacity-notice duel-fatigue-notice">
+            Has perdido -{state.fatigueDamageNotice.amount} por no tener cartas en el mazo.
+          </div>
         </div>
       )}
       <svg className="duel-arrows" aria-hidden="true">
@@ -2162,7 +2329,7 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
         {Object.entries(chainPositions).map(([id, position]) =>
           <line key={`chain-${id}`} x1={position.from.x} y1={position.from.y} x2={position.to.x} y2={position.to.y} className="magna-chain-link" />,
         )}
-        {aimingUnitId && arrowPositions.selected && (
+        {aimingUnitId && arrowPositions.selected && (!isCoarsePointer || !state.selectedAttackerId) && (
           <>
             <line x1={arrowPositions.selected.from.x} y1={arrowPositions.selected.from.y} x2={pointer.x} y2={pointer.y} className={`aim-arrow${state.pendingYuno ? ' entry-aim-arrow' : ''}`} markerEnd="url(#attack-arrow)" />
             {state.selectedAttackerId && !aimTargetValid && <text x={pointer.x} y={pointer.y} className="aim-invalid-x" textAnchor="middle" dominantBaseline="central">×</text>}
@@ -2243,10 +2410,10 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
                 <button className="tutorial-guide-exit" type="button" onClick={() => navigate(tutorialReturnToGuest ? '/guest' : '/lobby')}>Salir al menú</button>
               </header>
               <h2 id="tutorial-guide-title">{TUTORIAL_STEPS[tutorialStep].title}</h2>
-              <p className="tutorial-guide-description" id="tutorial-guide-description">{TUTORIAL_STEPS[tutorialStep].description}</p>
+              <p className="tutorial-guide-description" id="tutorial-guide-description">{isCoarsePointer ? TUTORIAL_STEPS[tutorialStep].mobileDescription : TUTORIAL_STEPS[tutorialStep].description}</p>
               <div className="tutorial-guide-example" role="note">
                 <strong>Ejemplo</strong>
-                <span>{TUTORIAL_STEPS[tutorialStep].example}</span>
+                <span>{isCoarsePointer ? TUTORIAL_STEPS[tutorialStep].mobileExample : TUTORIAL_STEPS[tutorialStep].example}</span>
               </div>
               <div className="tutorial-guide-progress" aria-label={`Paso ${tutorialStep + 1} de ${TUTORIAL_STEPS.length}`}>
                 {TUTORIAL_STEPS.map((step, index) => <span key={step.title} className={index === tutorialStep ? 'is-active' : ''} />)}
@@ -2292,26 +2459,15 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
           <span>{state.deathHistory.length} {state.deathHistory.length === 1 ? 'baja' : 'bajas'}</span>
         </header>
         <div className="duel-death-history-list" ref={deathHistoryRef} aria-live="polite">
-          {state.deathHistory.length === 0
-            ? <p className="duel-history-empty">Las cartas derrotadas aparecerán aquí.</p>
-            : state.deathHistory.map((record, index) => (
-              <button className="duel-history-entry" type="button" key={`${record.id}-${index}`} onClick={() => setDeathPreview(record)} aria-label={`Ver información de la baja de ${record.card.name}`}>
-                <img src={getCardArtwork(record.card.kind)} alt="" />
-                <div className="duel-history-entry-copy">
-                  <strong>{record.card.name}</strong>
-                  <span>{record.playerName} · Turno {record.turn}</span>
-                  <small>{getDeathCauseSummary(record)}</small>
-                </div>
-              </button>
-            ))}
+          {renderDeathHistoryEntries()}
         </div>
       </aside>
 
       <aside ref={playerUtilityRef} className="duel-player-utility" aria-label={`Recursos de ${active.name}`}>
         <div className="duel-turn-badge duel-utility-turn-badge" aria-live="polite">Último movimiento: {state.lastMove}</div>
-        <div className={`duel-utility-timer${state.timer <= 10 ? ' duel-timer-critical' : ''}`} role="timer" tabIndex={0} aria-label="Tiempo restante del turno" aria-describedby="duel-timer-tooltip">
+        <div className={`duel-utility-timer${state.timer <= 10 ? ' duel-timer-critical' : ''}`} role="timer" tabIndex={0} aria-label="Tiempo restante del turno" aria-describedby={isCoarsePointer ? undefined : 'duel-timer-tooltip'}>
           {String(Math.floor(state.timer / 60)).padStart(2, '0')}:{String(state.timer % 60).padStart(2, '0')}
-          <span id="duel-timer-tooltip" className="duel-utility-timer-tooltip duel-tooltip-cloud" role="tooltip">Tiempo restante para jugar este turno; al llegar a cero, se cerrará automáticamente.</span>
+          {!isCoarsePointer && <span id="duel-timer-tooltip" className="duel-utility-timer-tooltip duel-tooltip-cloud" role="tooltip">Tiempo restante para jugar este turno; al llegar a cero, se cerrará automáticamente.</span>}
         </div>
         <div ref={upperPlayerIndex === state.currentPlayer ? burnedDrawManaRef : undefined} className="duel-utility-mana duel-utility-opponent-mana">
           <span>MANÁ RIVAL</span>
@@ -2321,7 +2477,7 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
           <span>MANÁ</span>
           <strong>{lowerPlayer.mana}<small>/{lowerPlayer.maxMana}</small></strong>
         </div>
-        <div ref={drawDeckRef} className="duel-utility-deck" tabIndex={0} aria-label={`${lowerPlayer.deck.length} cartas en el mazo de ${lowerPlayer.name}`} aria-describedby="duel-own-deck-tooltip">
+        <div ref={drawDeckRef} className="duel-utility-deck" tabIndex={0} aria-label={`${lowerPlayer.deck.length} cartas en el mazo de ${lowerPlayer.name}`} aria-describedby={isCoarsePointer ? undefined : 'duel-own-deck-tooltip'}>
           <div className="duel-utility-deck-stack" aria-hidden="true">
             {lowerPlayer.deck.length > 2 && <span />}
             {lowerPlayer.deck.length > 1 && <span />}
@@ -2330,14 +2486,34 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
           </div>
           <strong>{lowerPlayer.deck.length}</strong>
           <span>CARTAS</span>
-          <span id="duel-own-deck-tooltip" className="duel-own-deck-tooltip duel-tooltip-cloud" role="tooltip">Cartas que quedan en tu mazo.</span>
+          {!isCoarsePointer && <span id="duel-own-deck-tooltip" className="duel-own-deck-tooltip duel-tooltip-cloud" role="tooltip">Cartas que quedan en tu mazo.</span>}
         </div>
       </aside>
 
-      <p className="duel-message" role="status">{state.phase === 'resolving' ? 'Resolviendo los ataques preparados…' : state.message}</p>
+      <div className="duel-top-feedback">
+        <p className="duel-message" role="status">{state.phase === 'resolving' ? 'Resolviendo los ataques preparados…' : state.message}</p>
+        <div className="duel-mobile-history">
+          <button
+            className="duel-mobile-history-toggle"
+            type="button"
+            aria-expanded={mobileHistoryOpen}
+            aria-controls="duel-mobile-history-panel"
+            onClick={() => setMobileHistoryOpen((open) => !open)}
+          >
+            <span>Historial</span>
+            <span className="duel-mobile-history-count">{state.deathHistory.length} {state.deathHistory.length === 1 ? 'baja' : 'bajas'}</span>
+            <svg className="duel-mobile-history-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" /></svg>
+          </button>
+          {mobileHistoryOpen && (
+            <div id="duel-mobile-history-panel" className="duel-mobile-history-panel" role="region" aria-label="Historial de cartas derrotadas">
+              {renderDeathHistoryEntries(() => setMobileHistoryOpen(false))}
+            </div>
+          )}
+        </div>
+      </div>
       <section
         ref={duelBoardRef}
-        className={`duel-board${boardDropActive ? ' board-drop-active' : ''}${boardDropActive && isBoardAtCapacity ? ' board-capacity-full' : ''}`}
+        className={`duel-board${boardDropActive ? ' board-drop-active' : ''}${boardDropActive && isBoardAtCapacity ? ' board-capacity-full' : ''}${selectedHandCard && isCoarsePointer ? ' board-mobile-summon-ready' : ''}`}
         aria-label="Tablero de juego; arrastra aquí una carta de tu mano para jugarla"
         onDragOver={(event) => {
           if (event.dataTransfer.types.includes('application/x-manazia-card')) {
@@ -2354,10 +2530,24 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
           }
         }}
         onDrop={dropCardOnBoard}
+        onClick={(event) => {
+          if (!selectedHandCard || !isCoarsePointer) return
+          const target = event.target instanceof Element ? event.target : null
+          if (target?.closest('.duel-unit, .duel-hero, .duel-end-turn, .duel-secondary-button, .duel-player-info, .duel-opponent-deck-count')) return
+          const card = selectedHandCard
+          if (card && canPlayFromHand(card)) {
+            playCard(card, active.board.length)
+            setSelectedHandCardId(null)
+          }
+        }}
       >
         <div ref={opponentPlayerHeaderRef} className={`duel-player opponent-player ${upperPlayerIdentityClass}${upperPlayerIndex === state.currentPlayer ? ' duel-player-turn-active' : ''}`}>
           <div className="duel-player-info">
             <strong>{upperPlayer.name}</strong>
+            <span className="duel-mobile-mana" aria-label={`Maná rival: ${upperPlayer.mana} de ${upperPlayer.maxMana}`}>
+              <ManaFlameIcon />
+              <strong>{upperPlayer.mana}<small>/{upperPlayer.maxMana}</small></strong>
+            </span>
             <div className="duel-opponent-deck-count" tabIndex={0} aria-label={`${upperPlayer.deck.length} cartas en el mazo de ${upperPlayer.name}`}>
               <div className="duel-utility-deck-stack duel-opponent-deck-stack" aria-hidden="true">
                 {upperPlayer.deck.length > 2 && <span />}
@@ -2366,7 +2556,7 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
                 {!upperPlayer.deck.length && <span className="duel-utility-deck-empty" />}
               </div>
               <span>{upperPlayer.deck.length}</span>
-              <span className="duel-opponent-deck-tooltip duel-tooltip-cloud" role="tooltip">Esta es la cantidad de cartas que tiene tu oponente</span>
+              {!isCoarsePointer && <span className="duel-opponent-deck-tooltip duel-tooltip-cloud" role="tooltip">Esta es la cantidad de cartas que tiene tu oponente</span>}
             </div>
           </div>
           <button
@@ -2376,8 +2566,8 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
             disabled={state.phase !== 'turn' || isAiTurn || !state.selectedAttackerId || state.pendingYuno || taunts.length > 0}
             onClick={(event) => dispatch({ type: 'CHOOSE_TARGET', targetId: null, to: pointFrom(event.currentTarget), luckRoll: Math.random() })}
             aria-label={`${upperPlayer.name}, ${upperPlayer.life} de vida`}
-            aria-describedby="duel-opponent-life-tooltip"
-          ><strong className="duel-hero-vital">{upperPlayer.life}<small>VIDA</small></strong><span id="duel-opponent-life-tooltip" className="duel-opponent-life-tooltip duel-tooltip-cloud" role="tooltip">Vida actual de tu oponente. Si llega a 0, derrotas a tu rival.</span>{state.phase === 'resolving' && currentOrder?.targetId === null && upperPlayerIndex === enemyIndex && <span className="duel-impact-smoke" aria-hidden="true" />}</button>
+            aria-describedby={isCoarsePointer ? undefined : 'duel-opponent-life-tooltip'}
+          ><strong className="duel-hero-vital">{upperPlayer.life}<small>VIDA</small></strong>{!isCoarsePointer && <span id="duel-opponent-life-tooltip" className="duel-opponent-life-tooltip duel-tooltip-cloud" role="tooltip">Vida actual de tu oponente. Si llega a 0, derrotas a tu rival.</span>}{state.phase === 'resolving' && currentOrder?.targetId === null && upperPlayerIndex === enemyIndex && <span className="duel-impact-smoke" aria-hidden="true" />}</button>
         </div>
         <div className={`duel-row enemy-row ${upperPlayerIdentityClass}-row`}>
           {upperPlayer.board.filter((unit) => (unit.banishedTurns ?? 0) <= 0).length ? upperPlayer.board.filter((unit) => (unit.banishedTurns ?? 0) <= 0).map((unit) => renderUnit(unit, upperPlayerIndex === state.currentPlayer, upperPlayerIndex)) : <span className="duel-empty">El campo rival está vacío</span>}
@@ -2385,7 +2575,7 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
         <div ref={duelMidlineRef} className="duel-midline">
           <span>VS</span>
           <button type="button" className="duel-end-turn duel-midline-end-turn" disabled={state.phase !== 'turn' || isAiTurn || state.pendingYuno} onClick={() => dispatch({ type: 'END_TURN' })}>
-            {state.attacks.length ? `Terminar turno · ${state.attacks.length} ataque(s)` : 'Terminar turno'}
+            {isCoarsePointer ? 'Terminar turno' : state.attacks.length ? `Terminar turno · ${state.attacks.length} ataque(s)` : 'Terminar turno'}
           </button>
         </div>
         <div className={`duel-row own-row ${lowerPlayerIdentityClass}-row${boardDropActive && !isBoardAtCapacity ? ' own-row-drop-active' : ''}`}>
@@ -2399,16 +2589,25 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
               ))}
               {boardDropActive && !isBoardAtCapacity && draggedCard && dropInsertionIndex === lowerPlayer.board.length && renderDropPreview(draggedCard)}
             </>
-          ) : <span className="duel-empty">Juega una carta para invocarla</span>}
+          ) : <span className="duel-empty">Tu campo está vacío</span>}
         </div>
         <div className={`duel-player own-player ${lowerPlayerIdentityClass}${lowerPlayerIndex === state.currentPlayer ? ' duel-player-turn-active' : ''}`}>
-          <div className="duel-player-info"><strong>{lowerPlayer.name}</strong></div>
-          <span ref={(element) => { if (element) heroes.current.set(lowerPlayerIndex, element); else heroes.current.delete(lowerPlayerIndex) }} className={`duel-hero own-hero${state.phase === 'resolving' && currentOrder?.targetId === null && lowerPlayerIndex === enemyIndex ? ' hero-hit' : ''}${state.phase === 'ending' && lowerPlayerIndex === breakingPlayerIndex ? ' crystal-breaking' : ''}`} tabIndex={0} aria-label={`${lowerPlayer.name}, ${lowerPlayer.life} de vida`} aria-describedby="duel-own-life-tooltip">
+          <div className="duel-player-info">
+            <strong>{lowerPlayer.name}</strong>
+            <span className="duel-mobile-mana" aria-label={`Maná: ${lowerPlayer.mana} de ${lowerPlayer.maxMana}`}>
+              <ManaFlameIcon />
+              <strong>{lowerPlayer.mana}<small>/{lowerPlayer.maxMana}</small></strong>
+            </span>
+          </div>
+          <span ref={(element) => { if (element) heroes.current.set(lowerPlayerIndex, element); else heroes.current.delete(lowerPlayerIndex) }} className={`duel-hero own-hero${state.phase === 'resolving' && currentOrder?.targetId === null && lowerPlayerIndex === enemyIndex ? ' hero-hit' : ''}${state.phase === 'ending' && lowerPlayerIndex === breakingPlayerIndex ? ' crystal-breaking' : ''}`} tabIndex={0} aria-label={`${lowerPlayer.name}, ${lowerPlayer.life} de vida`} aria-describedby={isCoarsePointer ? undefined : 'duel-own-life-tooltip'}>
             <strong className="duel-hero-vital">{lowerPlayer.life}<small>VIDA</small></strong>
-            <span id="duel-own-life-tooltip" className="duel-hero-tooltip duel-tooltip-cloud" role="tooltip">Vida actual de tu cristal. Si llega a 0, pierdes la partida.</span>
+            {!isCoarsePointer && <span id="duel-own-life-tooltip" className="duel-hero-tooltip duel-tooltip-cloud" role="tooltip">Vida actual de tu cristal. Si llega a 0, pierdes la partida.</span>}
             {state.phase === 'resolving' && currentOrder?.targetId === null && lowerPlayerIndex === enemyIndex && <span className="duel-impact-smoke" aria-hidden="true" />}
           </span>
         </div>
+        {selectedHandCard && isCoarsePointer && !touchDragGhost && (
+          <div className="duel-mobile-summon-hint" aria-live="polite">Toca el campo para invocar esta carta</div>
+        )}
       </section>
 
       <div className="duel-turn-badge">Turno {state.turn} · {active.name} juega</div>
@@ -2439,12 +2638,41 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
                   key={card.id}
                   type="button"
                   style={{ zIndex: index + 1 }}
-                  className={`duel-hand-card kind-${card.kind}${hasEnoughMana ? ' card-playable' : ' card-cannot-play'}${draggingCardId === card.id ? ' card-dragging' : ''}${isDrawAnimating ? ' card-draw-hidden' : ''}`}
+                  className={`duel-hand-card kind-${card.kind}${hasEnoughMana ? ' card-playable' : ' card-cannot-play'}${draggingCardId === card.id ? ' card-dragging' : ''}${selectedHandCard?.id === card.id ? ' card-selected-mobile' : ''}${isDrawAnimating ? ' card-draw-hidden' : ''}`}
                   disabled={state.phase !== 'turn'}
-                  draggable={canDragCard}
-                  onClick={() => setPreviewCard(card)}
+                  draggable={canDragCard && !isCoarsePointer}
+                  onClick={() => {
+                    if (suppressNextCardClickRef.current) {
+                      suppressNextCardClickRef.current = false
+                      return
+                    }
+                    if (isCoarsePointer && !isAiTurn) {
+                      if (canPlayFromHand(card)) {
+                        if (selectedHandCardId === card.id) {
+                          setSelectedHandCardId(null)
+                          setPreviewCard(card)
+                        } else {
+                          setSelectedHandCardId(card.id)
+                        }
+                      }
+                      return
+                    }
+                    setPreviewCard(card)
+                  }}
+                  onPointerDown={(event) => beginTouchDrag(card, event)}
+                  onPointerMove={(event) => moveTouchDrag(event)}
+                  onPointerUp={(event) => endTouchDrag(event)}
+                  onPointerCancel={() => {
+                    if (touchDragRef.current?.cardId === card.id) {
+                      touchDragRef.current = null
+                      setTouchDragGhost(null)
+                      setDraggingCardId(null)
+                      setBoardDropActive(false)
+                      setDropInsertionIndex(null)
+                    }
+                  }}
                   onDragStart={(event) => {
-                    if (!canDragCard) {
+                    if (!canDragCard || isCoarsePointer) {
                       event.preventDefault()
                       return
                     }
@@ -2453,6 +2681,7 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
                     const cardBounds = event.currentTarget.getBoundingClientRect()
                     event.dataTransfer.setDragImage(event.currentTarget, event.clientX - cardBounds.left, event.clientY - cardBounds.top)
                     setDraggingCardId(card.id)
+                    setSelectedHandCardId(null)
                   }}
                   onDragEnd={() => { setDraggingCardId(null); setBoardDropActive(false); setDropInsertionIndex(null) }}
                 >
@@ -2465,6 +2694,22 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
       </div>
 
       {drawCardAnimation && renderDrawCardAnimation(drawCardAnimation)}
+
+      {touchDragGhost && (
+        <div
+          className={`duel-unit duel-touch-drag-ghost kind-${touchDragGhost.card.kind}`}
+          style={{ left: touchDragGhost.x - touchDragGhost.offsetX, top: touchDragGhost.y - touchDragGhost.offsetY }}
+          aria-hidden="true"
+        >
+          {renderUnitFace(touchDragGhost.card, {
+            armorToDisplay: touchDragGhost.card.armor ?? 0,
+            isCurrentTarget: false,
+            isProjectedLethal: false,
+            isProjectedAttackerDeath: false,
+            isPlanned: false,
+          })}
+        </div>
+      )}
 
       {developerMode && testCardPickerOpen && (
         <div className="developer-card-picker-backdrop" onClick={() => setTestCardPickerOpen(false)}>
