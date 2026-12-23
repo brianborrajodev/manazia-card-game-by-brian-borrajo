@@ -932,19 +932,3 @@
 @media (max-width: 560px) {
   .site-copyright-footer { font-size: 9px; bottom: 8px; }
 }
-
-@media (max-width: 560px) {
-  .lobby-screen .lobby-copyright-footer {
-    position: static;
-    width: max-content;
-    max-width: calc(100vw - 24px);
-    margin: 18px auto 12px;
-    transform: none;
-    color: rgb(222 206 178 / 72%);
-    font: 600 9px 'Cinzel', Georgia, serif;
-    letter-spacing: .06em;
-    text-align: center;
-    pointer-events: none;
-    text-shadow: 0 1px 4px rgb(0 0 0 / 85%);
-  }
-}
