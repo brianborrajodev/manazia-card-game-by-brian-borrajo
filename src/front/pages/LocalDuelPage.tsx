@@ -9,6 +9,14 @@ import { shuffle } from '../utils/shuffle'
 import { InGameNavbar } from '../components/InGameNavbar'
 import { AngelHeartIcon, ArmorShieldIcon, AttackFistIcon, CurseWandIcon, FireFlameIcon, HealthHeartIcon, HourglassIcon, ImmunitySwordIcon, MantrapIcon, ManaFlameIcon, PoisonSkullIcon } from '../components/CardStatIcons'
 import { applySilence } from '../utils/cardStateEffects'
+import { applyEffectVolume, playEffect } from '../utils/soundEffects'
+import alarmInGameSound from '../assets/audio/sfx/alarm-in-game.wav'
+import hitOnCrystalSound from '../assets/audio/sfx/hit-on-cristal.wav'
+import invocationInGameSound from '../assets/audio/sfx/invocation-in-game.wav'
+import hitOnCardSound from '../assets/audio/sfx/hit-on-card.wav'
+import deathCardSound from '../assets/audio/sfx/death-card.mp3'
+import deathCrystalSound from '../assets/audio/sfx/death-cristal.wav'
+import cardToHandSound from '../assets/audio/sfx/card-to-hand.wav'
 import playerAIcon from '../assets/images/ui/player-a.svg'
 import playerBIcon from '../assets/images/ui/player-b.svg'
 import '../styles/LocalDuelPage.css'
@@ -1305,6 +1313,9 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
   const drawCardAnimationIndex = useRef(0)
   const attackTiming = useRef<AttackTiming | null>(null)
   const pausedRef = useRef(tutorialMode)
+  const alarmInGameAudioRef = useRef<HTMLAudioElement | null>(null)
+  const crystalHitAudioRef = useRef<HTMLAudioElement | null>(null)
+  const cardHitAudioRef = useRef<HTMLAudioElement | null>(null)
 
   useEffect(() => {
     const media = window.matchMedia('(pointer: coarse), (max-width: 900px)')
@@ -1565,6 +1576,29 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
   }, [developerMode, isPaused, state.phase])
 
   useEffect(() => {
+    if (!alarmInGameAudioRef.current) {
+      const audio = new Audio(alarmInGameSound)
+      audio.loop = true
+      alarmInGameAudioRef.current = audio
+    }
+    const audio = alarmInGameAudioRef.current
+    const shouldPlay = state.phase === 'turn' && state.timer > 0 && state.timer <= 10 && applyEffectVolume(audio)
+    if (shouldPlay) {
+      if (audio.paused) void audio.play().catch(() => {
+        // In-game alarm is optional and may be blocked before user interaction.
+      })
+    } else if (!audio.paused) {
+      audio.pause()
+      audio.currentTime = 0
+    }
+  }, [state.phase, state.timer])
+
+  useEffect(() => () => {
+    alarmInGameAudioRef.current?.pause()
+    alarmInGameAudioRef.current = null
+  }, [])
+
+  useEffect(() => {
     if (state.phase !== 'ending' || isPaused) return
     const timeout = window.setTimeout(() => {
       if (!pausedRef.current) dispatch({ type: 'SHOW_RESULT' })
@@ -1602,9 +1636,22 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
     }
     let resolutionTimeout: number | undefined
     let attackerReturnTimeout: number | undefined
+    let crystalHitTimeout: number | undefined
     const timingKey = `${state.currentPlayer}:${state.resolutionIndex}:${currentOrder.id}`
-    const duration = currentOrder.deaths.length ? 6900 : 4400
+    const duration = currentOrder.deaths.length ? 6900 + Math.max(0, currentOrder.deaths.length - 1) * 2500 : 4400
     const elapsedBeforePause = attackTiming.current?.key === timingKey ? attackTiming.current.elapsed : 0
+    if (!currentOrder.targetId && !currentOrder.missed) {
+      if (!crystalHitAudioRef.current) crystalHitAudioRef.current = new Audio(hitOnCrystalSound)
+      const crystalHitAudio = crystalHitAudioRef.current
+      const impactDelay = Math.max(0, 2200 - elapsedBeforePause)
+      crystalHitTimeout = window.setTimeout(() => playEffect(crystalHitAudio), impactDelay)
+    }
+    if (currentOrder.targetId && !currentOrder.missed) {
+      if (!cardHitAudioRef.current) cardHitAudioRef.current = new Audio(hitOnCardSound)
+      const cardHitAudio = cardHitAudioRef.current
+      const impactDelay = Math.max(0, 2200 - elapsedBeforePause)
+      crystalHitTimeout = window.setTimeout(() => playEffect(cardHitAudio), impactDelay)
+    }
     let timelineStartedAt: number | undefined
     const frame = window.requestAnimationFrame(() => {
       const from = center(units.current.get(getUnitElementKey(state.currentPlayer, currentOrder.attackerId)) ?? null) ?? toViewportPoint(currentOrder.from)
@@ -1639,12 +1686,13 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
             setFailureFlash({ point: to, key: attackFailureIndex.current })
           }
           dispatch({ type: 'RESOLVE_ATTACK' })
-        }, currentOrder.deaths.length ? 6900 : 4400)
+        }, duration)
       } else dispatch({ type: 'RESOLVE_ATTACK' })
     })
     return () => {
       window.cancelAnimationFrame(frame)
       if (resolutionTimeout !== undefined) window.clearTimeout(resolutionTimeout)
+      if (crystalHitTimeout !== undefined) window.clearTimeout(crystalHitTimeout)
       if (attackerReturnTimeout !== undefined) window.clearTimeout(attackerReturnTimeout)
       if (timelineStartedAt !== undefined) {
         attackTiming.current = {
@@ -1757,6 +1805,9 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
   }
 
   function playCard(card: InitialCard, boardIndex?: number) {
+    if (!canPlayFromHand(card)) return
+    const invocationAudio = new Audio(invocationInGameSound)
+    playEffect(invocationAudio)
     if (card.kind === 'mimosa' && active.board.length < MAX_BOARD_UNITS) {
       const bursts = active.board.flatMap((unit) => {
         const amount = Math.min(3, unit.health - unit.currentHealth)
@@ -2032,7 +2083,7 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
           if (element) units.current.set(elementKey, element)
           else units.current.delete(elementKey)
         }}
-        key={unit.id}
+        key={isCurrentAttacker || isCurrentTarget ? `${unit.id}-${currentOrder?.id}` : unit.id}
         type="button"
         aria-describedby={isCoarsePointer ? undefined : effectTooltipId}
         className={`duel-unit ${isCoarsePointer ? '' : 'has-effect-tooltip '}kind-${unit.kind}${unit.taunt ? ' unit-taunt' : ''}${canAttack(unit) && isOwn ? ' unit-ready' : ''}${shouldPromptAttack ? ' unit-ready-attention' : ''}${isSelected ? ' unit-selected' : ''}${isPlanned ? ' unit-planned' : ''}${canTarget ? ' unit-targetable' : ''}${isCurrentAttacker ? ' unit-attacking' : ''}${hideAttackerDuringFlight ? ' unit-attack-hidden' : ''}${isCurrentTarget ? ' unit-hit' : ''}${isCurrentDeath ? ' unit-doomed' : ''}${hasArmorAura ? ' unit-armored' : ''}${isShieldBreaking ? ' unit-shield-breaking' : ''}${isPendingEntryAttack ? ' unit-entry-pending' : ''}${unit.silenced ? ' unit-silenced' : ''}${(unit.poisonTurns ?? 0) > 0 ? ' unit-poisoned' : ''}${(unit.burnTurns ?? 0) > 0 ? ' unit-burned' : ''}${(unit.rootedTurns ?? 0) > 0 ? ' unit-rooted' : ''}${(unit.frozenTurns ?? 0) > 0 ? ' unit-frozen' : ''}${hasEffectImmunity(unit) ? ' unit-immune' : ''}${unit.chainedTargetId ? ' unit-chained' : ''}${isBanishing ? ' unit-banishing' : ''}`}
@@ -2123,6 +2174,9 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
           '--draw-card-x': `${animation.to.x - animation.from.x}px`,
           '--draw-card-y': `${animation.to.y - animation.from.y}px`,
         } as CSSProperties}
+        onAnimationStart={(event) => {
+          if (event.target === event.currentTarget && event.animationName === 'draw-card-to-hand') playEffect(new Audio(cardToHandSound))
+        }}
         onAnimationEnd={(event) => {
           if (event.target !== event.currentTarget || event.animationName !== 'draw-card-to-hand') return
           setCompletedDrawEventTurn(animation.turn)
@@ -2152,6 +2206,11 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
           '--burned-draw-x': `${animation.to.x - animation.from.x}px`,
           '--burned-draw-y': `${animation.to.y - animation.from.y}px`,
         } as CSSProperties}
+        onAnimationStart={(event) => {
+          if (event.target === event.currentTarget && event.animationName === 'burned-draw-to-center') {
+            window.setTimeout(() => playEffect(new Audio(deathCardSound)), 1456)
+          }
+        }}
         onAnimationEnd={(event) => {
           if (event.target === event.currentTarget && event.animationName === 'burned-draw-to-center') {
             setBurnedDrawAnimation(null)
@@ -2563,6 +2622,7 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
             ref={(element) => { if (element) heroes.current.set(upperPlayerIndex, element); else heroes.current.delete(upperPlayerIndex) }}
             type="button"
             className={`duel-hero${state.selectedAttackerId && taunts.length === 0 ? ' hero-targetable' : ''}${state.phase === 'resolving' && currentOrder?.targetId === null && upperPlayerIndex === enemyIndex ? ' hero-hit' : ''}${state.phase === 'ending' && upperPlayerIndex === breakingPlayerIndex ? ' crystal-breaking' : ''}`}
+            onAnimationStart={(event) => { if (event.target === event.currentTarget && event.animationName === 'crystal-defeat-sequence') playEffect(new Audio(deathCrystalSound)) }}
             disabled={state.phase !== 'turn' || isAiTurn || !state.selectedAttackerId || state.pendingYuno || taunts.length > 0}
             onClick={(event) => dispatch({ type: 'CHOOSE_TARGET', targetId: null, to: pointFrom(event.currentTarget), luckRoll: Math.random() })}
             aria-label={`${upperPlayer.name}, ${upperPlayer.life} de vida`}
@@ -2599,7 +2659,7 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
               <strong>{lowerPlayer.mana}<small>/{lowerPlayer.maxMana}</small></strong>
             </span>
           </div>
-          <span ref={(element) => { if (element) heroes.current.set(lowerPlayerIndex, element); else heroes.current.delete(lowerPlayerIndex) }} className={`duel-hero own-hero${state.phase === 'resolving' && currentOrder?.targetId === null && lowerPlayerIndex === enemyIndex ? ' hero-hit' : ''}${state.phase === 'ending' && lowerPlayerIndex === breakingPlayerIndex ? ' crystal-breaking' : ''}`} tabIndex={0} aria-label={`${lowerPlayer.name}, ${lowerPlayer.life} de vida`} aria-describedby={isCoarsePointer ? undefined : 'duel-own-life-tooltip'}>
+          <span ref={(element) => { if (element) heroes.current.set(lowerPlayerIndex, element); else heroes.current.delete(lowerPlayerIndex) }} className={`duel-hero own-hero${state.phase === 'resolving' && currentOrder?.targetId === null && lowerPlayerIndex === enemyIndex ? ' hero-hit' : ''}${state.phase === 'ending' && lowerPlayerIndex === breakingPlayerIndex ? ' crystal-breaking' : ''}`} onAnimationStart={(event) => { if (event.target === event.currentTarget && event.animationName === 'crystal-defeat-sequence') playEffect(new Audio(deathCrystalSound)) }} tabIndex={0} aria-label={`${lowerPlayer.name}, ${lowerPlayer.life} de vida`} aria-describedby={isCoarsePointer ? undefined : 'duel-own-life-tooltip'}>
             <strong className="duel-hero-vital">{lowerPlayer.life}<small>VIDA</small></strong>
             {!isCoarsePointer && <span id="duel-own-life-tooltip" className="duel-hero-tooltip duel-tooltip-cloud" role="tooltip">Vida actual de tu cristal. Si llega a 0, pierdes la partida.</span>}
             {state.phase === 'resolving' && currentOrder?.targetId === null && lowerPlayerIndex === enemyIndex && <span className="duel-impact-smoke" aria-hidden="true" />}
@@ -2758,6 +2818,9 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
           key={`effect-death-${effectDeathAnimation.key}`}
           className="duel-death-break"
           style={{ left: effectDeathAnimation.point.x, top: effectDeathAnimation.point.y }}
+          onAnimationStart={(event) => {
+            if (event.target === event.currentTarget && event.animationName === 'death-break-reveal') playEffect(new Audio(deathCardSound))
+          }}
           onAnimationEnd={(event) => {
             if (event.target === event.currentTarget && event.animationName === 'death-break-reveal') {
               setEffectDeathAnimation(null)
@@ -2839,21 +2902,27 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
         >+{burst.amount}</span>
       ))}
 
-      {state.phase === 'resolving' && currentOrder?.deaths.map((unit) => {
+      {state.phase === 'resolving' && [...(currentOrder?.deaths ?? [])]
+        .sort((first, second) => Number(second.id === currentOrder?.attackerId && second.playerIndex === state.currentPlayer) - Number(first.id === currentOrder?.attackerId && first.playerIndex === state.currentPlayer))
+        .map((unit, deathIndex) => {
         const point = deathAnimationPosition ?? { x: window.innerWidth / 2, y: window.innerHeight / 2 }
+        const sequenceDelay = deathIndex * 2.5
         return (
           <div
-            key={`death-${unit.id}-${currentOrder.attackerId}`}
+            key={`death-${unit.id}-${currentOrder?.attackerId}`}
             className="duel-death-break"
-            style={{ left: point.x, top: point.y }}
+            style={{ left: point.x, top: point.y, animationDelay: `${4.2 + sequenceDelay}s` }}
+            onAnimationStart={(event) => {
+              if (event.target === event.currentTarget && event.animationName === 'death-break-reveal') playEffect(new Audio(deathCardSound))
+            }}
             aria-hidden="true"
           >
-            <span className="duel-death-half death-upper"><img src={getCardArtwork(unit.kind)} alt="" /></span>
-            <span className="duel-death-half death-lower"><img src={getCardArtwork(unit.kind)} alt="" /></span>
-            <span className="duel-death-crack" />
+            <span className="duel-death-half death-upper" style={{ animationDelay: `${4.4 + sequenceDelay}s` }}><img src={getCardArtwork(unit.kind)} alt="" /></span>
+            <span className="duel-death-half death-lower" style={{ animationDelay: `${4.4 + sequenceDelay}s` }}><img src={getCardArtwork(unit.kind)} alt="" /></span>
+            <span className="duel-death-crack" style={{ animationDelay: `${4.2 + sequenceDelay}s` }} />
           </div>
         )
-      })}
+        })}
 
       {deathPreview && (
         <div className="duel-death-detail-backdrop" onClick={() => setDeathPreview(null)}>
@@ -2875,3 +2944,6 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
     </main>
   )
 }
+
+
+
