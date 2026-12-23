@@ -30,18 +30,18 @@ import hoverButtonSound from './assets/audio/sfx/hover-buttons.wav'
 import hoverCardsSound from './assets/audio/sfx/hover-cards.wav'
 import hoverLobbySound from './assets/audio/sfx/hover-lobby.wav'
 import swordNavbarSound from './assets/audio/sfx/sword-navbar.wav'
-import { readSoundSettings } from './utils/soundSettings'
+import { playEffect } from './utils/soundEffects'
 import './styles/App.css'
 
 const BUTTON_SELECTOR = 'button, a.action-button, a.mode-card, [role="button"]'
 const SWORD_SELECTOR = '.site-navbar-brand, .duel-title, .asta-sword-manazia-logo'
 const LOBBY_MODE_SELECTOR = '.mode-card'
-const CARD_SELECTOR = '.opening-card:not(.handoff-card-back), .duel-hand-card'
+const CARD_SELECTOR = '.opening-card:not(.handoff-card-back), .duel-hand-card, button.duel-unit'
 const DECK_CARD_ACTIONS_SELECTOR = '.deck-card-actions'
 
 type HoverSoundKind = 'sword' | 'lobby' | 'card' | 'button'
 
-function findInteractiveButton(target: EventTarget | null) {
+function findInteractiveButton(target: EventTarget | null, allowDisabled = false) {
   if (!(target instanceof Element)) return null
   // Los botones internos de las cartas del deck-builder nunca suenan como botones.
   if (target.closest(DECK_CARD_ACTIONS_SELECTOR)) {
@@ -53,22 +53,12 @@ function findInteractiveButton(target: EventTarget | null) {
   const card = target.closest(CARD_SELECTOR)
   const button = swordBrand ?? lobbyMode ?? card ?? target.closest(BUTTON_SELECTOR)
   if (!button) return null
-  if (!card) {
+  if (!allowDisabled && !card) {
     if (button instanceof HTMLButtonElement && button.disabled) return null
     if (button.getAttribute('aria-disabled') === 'true') return null
   }
   const sound: HoverSoundKind = swordBrand ? 'sword' : lobbyMode ? 'lobby' : card ? 'card' : 'button'
   return { button, sound }
-}
-
-function playEffect(audio: HTMLAudioElement) {
-  const settings = readSoundSettings()
-  if (settings.effectsMuted || settings.effectsVolume <= 0) return
-  audio.volume = settings.effectsVolume / 100
-  audio.currentTime = 0
-  void audio.play().catch(() => {
-    // UI sounds are optional and may be blocked before user interaction.
-  })
 }
 
 type NavbarRoute = { backTo: string; backLabel: string; fixed?: boolean }
@@ -108,15 +98,16 @@ export default function App() {
     }
 
     const onClick = (event: MouseEvent) => {
-      if (!findInteractiveButton(event.target)) return
+      if (!findInteractiveButton(event.target, true)) return
       playEffect(clickAudio)
     }
 
     document.addEventListener('pointerover', onPointerOver)
-    document.addEventListener('click', onClick)
+    // Captura para que los diálogos in-game con stopPropagation no silencien el clic.
+    document.addEventListener('click', onClick, true)
     return () => {
       document.removeEventListener('pointerover', onPointerOver)
-      document.removeEventListener('click', onClick)
+      document.removeEventListener('click', onClick, true)
     }
   }, [])
   const navbarRoutes: Record<string, NavbarRoute> = {

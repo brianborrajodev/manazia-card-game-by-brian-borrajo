@@ -22,8 +22,8 @@ const ROUTE_MUSIC: Record<string, string> = {
 const ROUTE_MUSIC_LEVEL: Record<string, number> = {
   '/': 0.4,
   '/home': 0.4,
-  '/local/game': 0.35,
-  '/tutorial': 0.35,
+  '/local/game': 0.05,
+  '/tutorial': 0.05,
 }
 
 export function RouteMusic() {
