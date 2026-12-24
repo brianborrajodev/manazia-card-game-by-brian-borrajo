@@ -1292,7 +1292,7 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
   const [boardDropActive, setBoardDropActive] = useState(false)
   const [dropInsertionIndex, setDropInsertionIndex] = useState<number | null>(null)
   const [selectedHandCardId, setSelectedHandCardId] = useState<string | null>(null)
-  const [isCoarsePointer, setIsCoarsePointer] = useState(() => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse), (max-width: 900px)').matches)
+  const [isCoarsePointer, setIsCoarsePointer] = useState(() => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse), (max-width: 810px)').matches)
 
   const duelBoardRef = useRef<HTMLElement>(null)
   const opponentPlayerHeaderRef = useRef<HTMLDivElement>(null)
@@ -1320,7 +1320,7 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
   const cardHitAudioRef = useRef<HTMLAudioElement | null>(null)
 
   useEffect(() => {
-    const media = window.matchMedia('(pointer: coarse), (max-width: 900px)')
+    const media = window.matchMedia('(pointer: coarse), (max-width: 810px)')
     const update = () => setIsCoarsePointer(media.matches)
     update()
     media.addEventListener('change', update)

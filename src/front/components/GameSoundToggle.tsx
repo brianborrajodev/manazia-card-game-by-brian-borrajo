@@ -3,13 +3,13 @@ import { readSoundSettings, saveSoundSettings } from '../utils/soundSettings'
 
 export function GameSoundToggle() {
   const [settings, setSettings] = useState(readSoundSettings)
-  const [showTooltip, setShowTooltip] = useState(() => typeof window === 'undefined' || !window.matchMedia('(pointer: coarse), (max-width: 900px)').matches)
+  const [showTooltip, setShowTooltip] = useState(() => typeof window === 'undefined' || !window.matchMedia('(pointer: coarse), (max-width: 810px)').matches)
   const isMuted = settings.musicMuted && settings.effectsMuted
 
   useEffect(() => saveSoundSettings(settings), [settings])
 
   useEffect(() => {
-    const media = window.matchMedia('(pointer: coarse), (max-width: 900px)')
+    const media = window.matchMedia('(pointer: coarse), (max-width: 810px)')
     const update = () => setShowTooltip(!media.matches)
     media.addEventListener('change', update)
     return () => media.removeEventListener('change', update)

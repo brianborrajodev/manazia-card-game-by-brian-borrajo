@@ -2,6 +2,7 @@
 @import "tailwindcss";
 
 :root {
+  font-size: 90%;
   font-family: Arial, Helvetica, sans-serif;
   color: #eee8da;
   background: #090b0d;
