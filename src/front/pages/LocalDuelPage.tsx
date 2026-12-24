@@ -4,7 +4,10 @@ import { useNavigate } from 'react-router-dom'
 import { createDeveloperTestCardCollection } from './InitialSelectionPage'
 import type { InitialCard, InitialPlayer } from './InitialSelectionPage'
 import type { AIDifficulty } from '../types/AIDifficulty'
+import { getAttackAnimationDuration, getAttackTimingKey, getElapsedAttackAnimation } from '../utils/attackAnimation'
+import type { AttackTiming } from '../utils/attackAnimation'
 import { getCardArtwork } from '../utils/cardArtwork'
+import { clearDuelSetup } from '../utils/duelSetupStorage'
 import { shuffle } from '../utils/shuffle'
 import { InGameNavbar } from '../components/InGameNavbar'
 import { AngelHeartIcon, ArmorShieldIcon, AttackFistIcon, CurseWandIcon, FireFlameIcon, HealthHeartIcon, HourglassIcon, ImmunitySwordIcon, MantrapIcon, ManaFlameIcon, PoisonSkullIcon } from '../components/CardStatIcons'
@@ -32,7 +35,6 @@ type BurnedDrawEvent = { card: InitialCard; turn: number }
 type BurnedDrawAnimation = { card: InitialCard; from: Point; to: Point; key: number }
 type DrawCardEvent = { card: InitialCard; turn: number }
 type DrawCardAnimation = { card: InitialCard; turn: number; from: Point; to: Point; width: number; height: number; key: number }
-type AttackTiming = { key: string; elapsed: number }
 type UnitEffectDetail = { name: string; description: string }
 
 const MAX_HAND_SIZE = 9
@@ -1270,7 +1272,7 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
   const [, refreshViewport] = useState(0)
   const [arrowPositions, setArrowPositions] = useState<Record<string, { from: Point; to: Point }>>({})
   const [chainPositions, setChainPositions] = useState<Record<string, { from: Point; to: Point }>>({})
-  const [flight, setFlight] = useState<{ from: Point; to: Point; card: Unit; playerIndex: 0 | 1; key: number } | null>(null)
+  const [flight, setFlight] = useState<{ from: Point; to: Point; card: Unit; playerIndex: 0 | 1; key: string } | null>(null)
   const [deathAnimationPosition, setDeathAnimationPosition] = useState<Point | null>(null)
   const [effectDeathAnimation, setEffectDeathAnimation] = useState<EffectDeathAnimation | null>(null)
   const [burnedDrawAnimation, setBurnedDrawAnimation] = useState<BurnedDrawAnimation | null>(null)
@@ -1607,6 +1609,11 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
   }, [isPaused, state.phase])
 
   useEffect(() => {
+    if (developerMode || tutorialMode) return
+    if (state.phase === 'ending' || state.phase === 'finished') clearDuelSetup()
+  }, [developerMode, tutorialMode, state.phase])
+
+  useEffect(() => {
     if (resumeCountdown === null) return
     const timeout = window.setTimeout(() => {
       if (resumeCountdown === 1) {
@@ -1631,15 +1638,17 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
   useEffect(() => {
     if (isPaused || !currentOrder) return
     if (currentOrder.skipped) {
+      attackTiming.current = null
       dispatch({ type: 'RESOLVE_ATTACK' })
       return
     }
     let resolutionTimeout: number | undefined
     let attackerReturnTimeout: number | undefined
     let crystalHitTimeout: number | undefined
-    const timingKey = `${state.currentPlayer}:${state.resolutionIndex}:${currentOrder.id}`
-    const duration = currentOrder.deaths.length ? 6900 + Math.max(0, currentOrder.deaths.length - 1) * 2500 : 4400
-    const elapsedBeforePause = attackTiming.current?.key === timingKey ? attackTiming.current.elapsed : 0
+    const timingKey = getAttackTimingKey(state.turn, state.currentPlayer, state.resolutionIndex, currentOrder.id)
+    const duration = getAttackAnimationDuration(currentOrder.deaths.length)
+    const elapsedBeforePause = getElapsedAttackAnimation(attackTiming.current, timingKey)
+    const remainingDuration = Math.max(0, duration - elapsedBeforePause)
     if (!currentOrder.targetId && !currentOrder.missed) {
       if (!crystalHitAudioRef.current) crystalHitAudioRef.current = new Audio(hitOnCrystalSound)
       const crystalHitAudio = crystalHitAudioRef.current
@@ -1669,7 +1678,7 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
         if (currentOrder.deaths.length > 0 && !attackerDies && elapsedBeforePause >= 4200) {
           setFlight(null)
         } else if (elapsedBeforePause < duration) {
-          setFlight({ from, to, card, playerIndex: state.currentPlayer, key: state.resolutionIndex })
+          setFlight({ from, to, card, playerIndex: state.currentPlayer, key: timingKey })
         }
         if (currentOrder.deaths.length > 0 && !attackerDies && elapsedBeforePause < 4200) {
           attackerReturnTimeout = window.setTimeout(() => {
@@ -1686,22 +1695,29 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
             setFailureFlash({ point: to, key: attackFailureIndex.current })
           }
           dispatch({ type: 'RESOLVE_ATTACK' })
-        }, duration)
-      } else dispatch({ type: 'RESOLVE_ATTACK' })
+        }, remainingDuration)
+      } else {
+        attackTiming.current = null
+        dispatch({ type: 'RESOLVE_ATTACK' })
+      }
     })
     return () => {
       window.cancelAnimationFrame(frame)
       if (resolutionTimeout !== undefined) window.clearTimeout(resolutionTimeout)
       if (crystalHitTimeout !== undefined) window.clearTimeout(crystalHitTimeout)
       if (attackerReturnTimeout !== undefined) window.clearTimeout(attackerReturnTimeout)
-      if (timelineStartedAt !== undefined) {
+      // Solo se conserva el progreso al pausar; reutilizarlo tras resolver un ataque
+      // omitiría la animación de vuelo en ataques posteriores con la misma clave.
+      if (pausedRef.current && timelineStartedAt !== undefined) {
         attackTiming.current = {
           key: timingKey,
           elapsed: Math.min(duration, elapsedBeforePause + performance.now() - timelineStartedAt),
         }
+      } else {
+        attackTiming.current = null
       }
     }
-  }, [currentOrder, isPaused, state.phase, state.resolutionIndex, state.currentPlayer, active.board, enemyIndex])
+  }, [currentOrder, isPaused, state.phase, state.resolutionIndex, state.currentPlayer, state.turn, active.board, enemyIndex])
 
   useEffect(() => {
     const handleViewportChange = () => {

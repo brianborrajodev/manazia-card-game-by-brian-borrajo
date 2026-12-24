@@ -15,13 +15,11 @@ const DUEL_FLOW_MUSIC_ROUTES = [
 
 const ROUTE_MUSIC: Record<string, string> = {
   '/': homeMusic,
-  '/home': homeMusic,
   ...Object.fromEntries(DUEL_FLOW_MUSIC_ROUTES.map((route) => [route, cinematicMusic])),
 }
 
 const ROUTE_MUSIC_LEVEL: Record<string, number> = {
   '/': 0.4,
-  '/home': 0.4,
   '/local/game': 0.05,
   '/tutorial': 0.05,
 }

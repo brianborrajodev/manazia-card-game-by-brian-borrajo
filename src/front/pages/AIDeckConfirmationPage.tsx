@@ -1,12 +1,11 @@
-import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import type { InitialCard } from './InitialSelectionPage'
 import type { AIDifficulty } from '../types/AIDifficulty'
 
 export function AIDeckConfirmationPage() {
   const location = useLocation()
   const navigate = useNavigate()
-  const state = location.state as { difficulty?: AIDifficulty; playerDeck?: InitialCard[] } | null
-  if (!state?.difficulty || !state.playerDeck?.length) return <Navigate to="/ai/difficulty" replace />
+  const state = location.state as { difficulty: AIDifficulty; playerDeck: InitialCard[] }
 
   return (
     <main className="opening-screen ai-deck-confirmation-screen has-global-navbar box-border min-h-svh px-8 pb-12 text-[#f2e8d2] max-[680px]:px-4 max-[680px]:pb-8">

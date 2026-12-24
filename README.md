@@ -15,6 +15,8 @@ El modo online, junto con el inicio de sesión y el registro, no estará disponi
 - Habilidades de cartas, efectos de estado, armadura, provocación y daño por agotamiento.
 - Lucifero cuesta **12 de maná**, es inmune a efectos secundarios y al entrar reduce en 2 el ataque y la vida de todos los enemigos.
 - Los mazos de invitado se guardan en `sessionStorage`; no son persistentes entre sesiones del navegador.
+- Al entrar en `/` se muestra un modal de términos y condiciones con «Aceptar» y «Leer términos»; la aceptación se recuerda en `sessionStorage` y los términos se pueden consultar de nuevo desde el enlace «Términos y condiciones» de la pantalla de inicio.
+- Las rutas del flujo (construcción de mazos, confirmaciones, selección y partida) están protegidas por un guard centralizado que valida el estado del cliente y redirige al paso válido más cercano cuando faltan datos. `/guest/start`, `/guest` y `/lobby` requieren sesión activa: se marca al pulsar «Jugar como invitado» en `sessionStorage`, por lo que abrirlas en una pestaña nueva sin esa sesión devuelve a `/`. El setup de `/local/game` se espeja en `sessionStorage`, de modo que recargar la página conserva jugadores y mazos aunque la partida reinicia desde el turno 1.
 - El campo de pruebas permite añadir cualquier carta sin coste a cualquiera de los dos lados, respetando el máximo de 6 unidades por lado; sigue accesible mediante la ruta `/local/dev-field`.
 
 En el modo local, los participantes preparan sus mazos y revisan la mano inicial por turnos. En el modo contra IA, la IA ocupa el lado superior y el jugador el inferior.
@@ -45,7 +47,9 @@ Vite queda disponible en [http://localhost:5173](http://localhost:5173). Detén 
 
 ## Organización del código
 
-- `src/front/routes.tsx`: declaraciones centralizadas de React Router; la bienvenida está disponible en `/` y `/home`.
+- `src/front/routes.tsx`: declaraciones centralizadas de React Router y guard de acceso; la bienvenida está disponible en `/`.
+- `src/front/utils/routeGuards.ts`, `src/front/utils/guestSession.ts` y `src/front/utils/duelSetupStorage.ts`: validación de acceso por ruta, marcador de sesión de invitado y espejo temporal del setup del duelo.
+- `src/front/utils/termsAcceptance.ts` y `src/front/components/TermsAcceptanceModal.tsx`: aceptación de términos y modal bloqueante de la pantalla de inicio.
 - `src/front/App.tsx`: composición del navbar y páginas registradas en las rutas.
 - `src/front/pages/`: pantallas, cada una en su propio archivo TSX.
 - `src/front/components/`: componentes reutilizables y adaptadores de ruta.

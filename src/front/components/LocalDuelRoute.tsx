@@ -1,11 +1,24 @@
-import { Navigate, useLocation } from 'react-router-dom'
+import { useEffect, useMemo } from 'react'
+import { useLocation } from 'react-router-dom'
 import { LocalDuelPage } from '../pages/LocalDuelPage'
-import type { InitialPlayer } from '../pages/InitialSelectionPage'
-import type { AIDifficulty } from '../types/AIDifficulty'
+import { loadDuelSetup, saveDuelSetup } from '../utils/duelSetupStorage'
+import type { DuelSetupPayload } from '../utils/duelSetupStorage'
 
 export function LocalDuelRoute() {
   const location = useLocation()
-  const state = location.state as { players?: [InitialPlayer, InitialPlayer]; aiDifficulty?: AIDifficulty } | null
-  if (!state?.players?.[0] || !state.players[1]) return <Navigate to="/local/setup" replace />
-  return <LocalDuelPage initialPlayers={state.players} aiDifficulty={state.aiDifficulty} />
+  const state = location.state as DuelSetupPayload | null
+  const players = state?.players
+  const aiDifficulty = state?.aiDifficulty
+  const incomingSetup = useMemo<DuelSetupPayload | null>(
+    () => (players?.[0] && players[1] ? { players, aiDifficulty } : null),
+    [players, aiDifficulty],
+  )
+
+  useEffect(() => {
+    if (incomingSetup) saveDuelSetup(incomingSetup)
+  }, [incomingSetup])
+
+  const setup = incomingSetup ?? loadDuelSetup()
+  if (!setup) return null
+  return <LocalDuelPage initialPlayers={setup.players} aiDifficulty={setup.aiDifficulty} />
 }

@@ -1,18 +1,15 @@
-import { useLocation, useNavigate, Navigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import type { InitialCard } from './InitialSelectionPage'
 
 type ConfirmationState = {
-  playerNames?: [string, string]
-  playerDecks?: [InitialCard[], InitialCard[]]
+  playerNames: [string, string]
+  playerDecks: [InitialCard[], InitialCard[]]
 }
 
 export function LocalDeckConfirmationPage() {
   const location = useLocation()
   const navigate = useNavigate()
-  const state = location.state as ConfirmationState | null
-  if (!state?.playerNames?.[0] || !state.playerNames[1] || !state.playerDecks?.[0]?.length || !state.playerDecks[1]?.length) {
-    return <Navigate to="/local/setup" replace />
-  }
+  const state = location.state as ConfirmationState
   const playerNames = state.playerNames
   const playerDecks = state.playerDecks
 
