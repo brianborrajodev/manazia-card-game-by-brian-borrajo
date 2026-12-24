@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { AstaSwordManaziaLogo } from './AstaSwordManaziaLogo'
 import { GuestProfile } from './GuestProfile'
-import { GameSoundToggle } from './GameSoundToggle'
+import { readSoundSettings, saveSoundSettings } from '../utils/soundSettings'
 import { ArrowBackIcon } from './ArrowBackIcon'
 import { WhiteFlagIcon } from './WhiteFlagIcon'
 import playerAIcon from '../assets/images/ui/player-a.svg'
@@ -30,6 +30,39 @@ type DuelNavbarProps = {
 }
 
 type InGameNavbarProps = PreparationNavbarProps | DuelNavbarProps
+
+function DuelSoundSettings() {
+  const [settings, setSettings] = useState(readSoundSettings)
+
+  function toggleSound(kind: 'musicMuted' | 'effectsMuted') {
+    const next = { ...settings, [kind]: !settings[kind] }
+    saveSoundSettings(next)
+    setSettings(next)
+  }
+
+  return <>
+    {([
+      { label: 'Música', kind: 'musicMuted' },
+      { label: 'Efectos', kind: 'effectsMuted' },
+    ] as const).map(({ label, kind }) => (
+      <div className="duel-settings-sound-row" key={kind}>
+        <div><strong>{label}</strong><span>{settings[kind] ? 'Silenciado' : 'Activado'}</span></div>
+        <button
+          type="button"
+          className={`settings-mute-button${settings[kind] ? ' is-muted' : ''}`}
+          aria-label={`${settings[kind] ? 'Activar' : 'Silenciar'} ${label.toLocaleLowerCase('es')}`}
+          aria-pressed={settings[kind]}
+          onClick={() => toggleSound(kind)}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8">
+            <path d="M3 9v6h4l5 4V5L7 9H3Z" />
+            {settings[kind] ? <path d="m16 9 5 6m0-6-5 6" /> : <path d="M16 9a5 5 0 0 1 0 6m2.5-9a9 9 0 0 1 0 12" />}
+          </svg>
+        </button>
+      </div>
+    ))}
+  </>
+}
 
 export function InGameNavbar(props: InGameNavbarProps) {
   const [surrenderConfirmOpen, setSurrenderConfirmOpen] = useState(false)
@@ -75,10 +108,7 @@ export function InGameNavbar(props: InGameNavbarProps) {
           <button className="duel-settings-close" type="button" aria-label="Cerrar ajustes" onClick={() => setSettingsOpen(false)}>×</button>
           <p className="duel-surrender-eyebrow">Partida local</p>
           <h2 id="duel-settings-title">Ajustes</h2>
-          <div className="duel-settings-sound-row">
-            <div><strong>Sonido</strong><span>Controla la música y los efectos del juego.</span></div>
-            <GameSoundToggle />
-          </div>
+          <DuelSoundSettings />
           {props.canPause && (
             <div className="duel-settings-sound-row">
               <div><strong>Pausar partida</strong><span>Detén el reloj y la partida temporalmente.</span></div>

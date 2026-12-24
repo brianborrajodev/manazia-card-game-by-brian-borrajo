@@ -932,6 +932,17 @@
 @media (max-width: 560px) {
   .site-copyright-footer { font-size: 9px; bottom: 8px; }
 }
+@media (max-width: 600px) {
+  .lobby-screen { display: flex; flex-direction: column; }
+  .lobby-screen > .site-copyright-footer {
+    position: relative;
+    z-index: 2;
+    bottom: auto;
+    left: auto;
+    margin: auto auto max(8px, env(safe-area-inset-bottom));
+    transform: none;
+  }
+}
 
 .terms-link {
   margin-top: 18px;

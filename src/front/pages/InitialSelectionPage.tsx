@@ -306,7 +306,7 @@ function reducer(state: SelectionState, action: Action): SelectionState {
   return state
 }
 
-function CardView({ card, selected, onSelect, deckMode = false, onPreview }: { card: Card; selected: boolean; onSelect: () => void; deckMode?: boolean; onPreview?: () => void }) {
+function CardView({ card, selected, onSelect, deckMode = false, onPreview, revealHand = false }: { card: Card; selected: boolean; onSelect: () => void; deckMode?: boolean; onPreview?: () => void; revealHand?: boolean }) {
   const cardContents = <>
       <span className="opening-cost" aria-label={`${card.mana} de maná`}><ManaFlameIcon /><strong>{card.mana}</strong></span>
       <span className="opening-card-id">{card.displayId}</span>
@@ -338,8 +338,9 @@ function CardView({ card, selected, onSelect, deckMode = false, onPreview }: { c
       </div>
     </article>
   ) : (
-    <button type="button" className={`opening-card opening-${card.kind}${selected ? ' opening-selected' : ''}`} aria-pressed={selected} onClick={onSelect}>
+    <button type="button" className={`opening-card opening-${card.kind}${selected ? ' opening-selected' : ''}${revealHand ? ' hand-reveal-card' : ''}`} aria-pressed={selected} onClick={onSelect}>
       {cardContents}
+      {revealHand && <span className="hand-reveal-back" aria-hidden="true"><span className="handoff-card-back-emblem">M</span></span>}
     </button>
   )
 }
@@ -424,7 +425,7 @@ export function InitialSelectionPage({ playerNames, aiDifficulty, playerDeck, pl
     navigate(guestDeckOnly ? state.guestBackTo ?? '/lobby' : pvpDeckBuilderOnly ? '/local/setup' : aiDifficulty ? '/ai/difficulty' : '/local/setup')
   }
   return (
-    <main className={`opening-screen${usesGlobalNavbar || isLocalSelection ? ' has-global-navbar' : ''}${isLocalSelection ? ' local-selection-screen' : ''}${isLocalSelection && ['selection', 'handoff', 'mulligan-handoff', 'complete'].includes(state.phase) ? ' selection-flow-centered-screen' : ''}${isLocalSelection && state.phase === 'complete' ? ' ready-to-start-screen' : ''}${pvpDeckBuilderOnly && state.phase === 'deck-handoff' ? ' deck-handoff-screen' : ''}${guestDeckOnly && state.phase === 'complete' && state.guestReturnTo === '/lobby' ? ' guest-deck-complete-screen' : ''} box-border min-h-svh px-8 pb-12 text-[#f2e8d2] max-[680px]:px-4 max-[680px]:pb-8`}>
+    <main className={`opening-screen${usesGlobalNavbar || isLocalSelection ? ' has-global-navbar' : ''}${isLocalSelection ? ' local-selection-screen' : ''}${['selection', 'handoff', 'mulligan-handoff'].includes(state.phase) ? ' hand-review-screen' : ''}${isLocalSelection && ['selection', 'handoff', 'mulligan-handoff', 'complete'].includes(state.phase) ? ' selection-flow-centered-screen' : ''}${isLocalSelection && state.phase === 'complete' ? ' ready-to-start-screen' : ''}${pvpDeckBuilderOnly && state.phase === 'deck-handoff' ? ' deck-handoff-screen' : ''}${guestDeckOnly && state.phase === 'complete' && state.guestReturnTo === '/lobby' ? ' guest-deck-complete-screen' : ''} box-border min-h-svh px-8 pb-12 text-[#f2e8d2] max-[680px]:px-4 max-[680px]:pb-8`}>
       {!usesGlobalNavbar && <InGameNavbar
         variant="preparation"
         isExit={showExitButton}
@@ -538,7 +539,7 @@ export function InitialSelectionPage({ playerNames, aiDifficulty, playerDeck, pl
       )}
 
       {state.phase === 'selection' && (
-        <section className="opening-content">
+        <section className={`opening-content${!aiDifficulty && isLocalSelection ? ' pvp-hand-review-panel' : ''}`}>
           <p className="opening-eyebrow">Preparación de la partida · {aiDifficulty ? `Dificultad ${aiDifficulty}` : `${state.currentPlayer + 1} de 2`}</p>
           <h1>{current.name}, elige tu mano</h1>
           <p className="opening-instructions">Recibes 3 cartas. Puedes seleccionar <strong>una</strong> para cambiarla por otra aleatoria.</p>
@@ -548,6 +549,7 @@ export function InitialSelectionPage({ playerNames, aiDifficulty, playerDeck, pl
               <CardView
                 key={card.id}
                 card={card}
+                revealHand={!aiDifficulty && isLocalSelection}
                 selected={state.selectedCardId === card.id}
                 onSelect={() => dispatch({ type: 'SELECT_CARD', cardId: card.id })}
               />
@@ -559,7 +561,7 @@ export function InitialSelectionPage({ playerNames, aiDifficulty, playerDeck, pl
       )}
 
       {state.phase === 'handoff' && (
-        <section className="opening-content handoff-panel">
+        <section className="opening-content handoff-panel pvp-hand-review-panel">
           <p className="opening-eyebrow">Mazos confirmados</p>
           <h1>Turno de <span className="deck-builder-player-name">{state.players[0].name}</span></h1>
           <p className="opening-instructions">Pasa el dispositivo al primer jugador para revisar su mano inicial.</p>
@@ -567,12 +569,13 @@ export function InitialSelectionPage({ playerNames, aiDifficulty, playerDeck, pl
           <div className="opening-hand handoff-card-backs" aria-label="Tres cartas boca abajo">
             {state.players[0].hand.map((card) => <div className="opening-card handoff-card-back" key={card.id} aria-hidden="true"><span className="handoff-card-back-emblem">M</span></div>)}
           </div>
+          <p className="replacement-hint handoff-hint-spacer" aria-hidden="true" />
           <button className="opening-confirm" type="button" onClick={() => dispatch({ type: 'PASS_DEVICE' })}>Mostrar mano de {state.players[0].name}</button>
         </section>
       )}
 
       {state.phase === 'mulligan-handoff' && (
-        <section className="opening-content handoff-panel">
+        <section className="opening-content handoff-panel pvp-hand-review-panel">
           <p className="opening-eyebrow">Mano de {state.players[0].name} confirmada</p>
           <h1>Turno de <span className="deck-builder-player-name">{state.players[1].name}</span></h1>
           <p className="opening-instructions">Pasa el dispositivo al segundo jugador antes de mostrar su mano.</p>
@@ -580,6 +583,7 @@ export function InitialSelectionPage({ playerNames, aiDifficulty, playerDeck, pl
           <div className="opening-hand handoff-card-backs" aria-label="Tres cartas boca abajo">
             {state.players[1].hand.map((card) => <div className="opening-card handoff-card-back" key={card.id} aria-hidden="true"><span className="handoff-card-back-emblem">M</span></div>)}
           </div>
+          <p className="replacement-hint handoff-hint-spacer" aria-hidden="true" />
           <button className="opening-confirm" type="button" onClick={() => dispatch({ type: 'PASS_MULLIGAN_DEVICE' })}>Mostrar mano de {state.players[1].name}</button>
         </section>
       )}

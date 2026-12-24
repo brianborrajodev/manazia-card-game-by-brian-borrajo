@@ -3,7 +3,8 @@ import { useLocation } from 'react-router-dom'
 import cinematicMusic from '../assets/audio/music/Cinematic Epic Dramatic Trailer by Infraction [Copyright Free Music] _ Cold Island - Infraction - No Copyright Music.mp3'
 import homeMusic from '../assets/audio/music/home-music.mp3'
 import lobbyMusic from '../assets/audio/music/medieval-fantasy-ambient.m4a'
-import { readSoundSettings } from '../utils/soundSettings'
+import { readSoundSettings, SOUND_SETTINGS_CHANGED } from '../utils/soundSettings'
+import type { SoundSettings } from '../utils/soundSettings'
 
 const DUEL_FLOW_MUSIC_ROUTES = [
   '/local/pvp/deck-confirmed',
@@ -31,10 +32,11 @@ export function RouteMusic() {
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const levelRef = useRef(musicLevel)
 
+  const settingsRef = useRef(readSoundSettings())
   const applySettings = useCallback(() => {
     const audio = audioRef.current
     if (!audio) return
-    const settings = readSoundSettings()
+    const settings = settingsRef.current
     audio.volume = (settings.musicVolume / 100) * levelRef.current
     audio.muted = settings.musicMuted
   }, [])
@@ -60,17 +62,28 @@ export function RouteMusic() {
       tryPlay()
     }
 
+    const onSettingsChanged = (event: Event) => {
+      settingsRef.current = (event as CustomEvent<SoundSettings>).detail
+      applySettings()
+    }
+    const onStorage = () => {
+      settingsRef.current = readSoundSettings()
+      applySettings()
+    }
+
     applySettings()
     tryPlay()
 
     window.addEventListener('pointerdown', resumeOnInteraction)
     window.addEventListener('keydown', resumeOnInteraction)
-    window.addEventListener('storage', applySettings)
+    window.addEventListener('storage', onStorage)
+    window.addEventListener(SOUND_SETTINGS_CHANGED, onSettingsChanged)
 
     return () => {
       window.removeEventListener('pointerdown', resumeOnInteraction)
       window.removeEventListener('keydown', resumeOnInteraction)
-      window.removeEventListener('storage', applySettings)
+      window.removeEventListener('storage', onStorage)
+      window.removeEventListener(SOUND_SETTINGS_CHANGED, onSettingsChanged)
       audio.pause()
       audio.src = ''
       audioRef.current = null
