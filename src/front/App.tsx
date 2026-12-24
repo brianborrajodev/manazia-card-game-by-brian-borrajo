@@ -112,7 +112,7 @@ export default function App() {
   }, [])
   const navbarRoutes: Record<string, NavbarRoute> = {
     '/guest': { backTo: '/guest/start', backLabel: 'Volver' },
-    '/guest/start': { backTo: '/home', backLabel: 'Volver' },
+    '/guest/start': { backTo: '/', backLabel: 'Volver' },
     '/lobby': { backTo: '/guest', backLabel: 'Volver' },
     '/ai/difficulty': { backTo: '/lobby', backLabel: 'Volver a modos' },
     '/local/setup': { backTo: '/lobby', backLabel: 'Volver a modos' },

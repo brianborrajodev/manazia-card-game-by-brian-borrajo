@@ -1,13 +1,11 @@
-import { Navigate, useLocation, useParams } from 'react-router-dom'
+import { useLocation, useParams } from 'react-router-dom'
 import { InitialSelectionPage, type InitialCard, GUEST_DECKS_STORAGE_KEY } from '../pages/InitialSelectionPage'
 import type { AIDifficulty } from '../types/AIDifficulty'
 
 export function ModeDeckBuilderRoute() {
-  const { mode } = useParams()
+  const { mode } = useParams() as { mode: 'ai' | 'pvp' }
   const location = useLocation()
-  if (mode !== 'ai' && mode !== 'pvp') return <Navigate to="/lobby" replace />
   const difficulty = (location.state as { difficulty?: AIDifficulty } | null)?.difficulty
-  if (mode === 'ai' && !difficulty) return <Navigate to="/ai/difficulty" replace />
   const decks: Array<InitialCard[] | null> = (() => {
     try {
       return JSON.parse(sessionStorage.getItem(GUEST_DECKS_STORAGE_KEY) ?? '[]') as Array<InitialCard[] | null>

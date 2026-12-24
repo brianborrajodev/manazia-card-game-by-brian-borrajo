@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import aiSetupBackground from '../assets/images/backgrounds/jugador-vs-ia.jpg'
 import localPvpBackground from '../assets/images/backgrounds/jugador-vs-jugador-page.jpg'
 import type { InitialCard } from './InitialSelectionPage'
@@ -7,7 +7,7 @@ import { GUEST_DECKS_STORAGE_KEY } from './InitialSelectionPage'
 import { BackButton } from '../components/BackButton'
 
 export function DeckCollectionPage() {
-  const { mode } = useParams()
+  const { mode } = useParams() as { mode: 'ai' | 'pvp' }
   const navigate = useNavigate()
   const [guestDecks] = useState<Array<InitialCard[] | null>>(() => {
     try {
@@ -20,7 +20,6 @@ export function DeckCollectionPage() {
   const firstDeckSlot = guestDecks.findIndex((deck) => Boolean(deck))
   const [selectedSlot, setSelectedSlot] = useState<number | null>(firstDeckSlot >= 0 ? firstDeckSlot : null)
   const isAI = mode === 'ai'
-  if (mode !== 'ai' && mode !== 'pvp') return <Navigate to="/lobby" replace />
 
   function startCreatingDeck() {
     navigate('/guest/deck-builder', { state: { guestDeckOnly: true, guestSlotIndex: selectedSlot, guestReturnTo: isAI ? '/ai/difficulty' : '/local/setup', guestBackTo: `/decks/${mode}` } })
