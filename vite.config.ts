@@ -11,6 +11,9 @@ export default defineConfig({
     },
   },
   plugins: [react(), tailwindcss()],
+  build: {
+    cssTarget: ['chrome90', 'firefox88', 'safari14'],
+  },
   test: {
     environment: 'node',
     include: [

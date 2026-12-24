@@ -33,7 +33,11 @@ npm run lint      # ESLint
 npm test          # pruebas Vitest
 ```
 
-Para probar el build localmente, ejecuta `npm run preview` después de compilar.
+Para probar el build localmente, ejecuta `npm run preview` después de compilar. La compilación fija objetivos CSS compatibles (`build.cssTarget` en `vite.config.ts`, ver ADR-0006) para que los media queries de producción mantengan la sintaxis `min-width`/`max-width` igual que en desarrollo.
+
+### Despliegue estático (por ejemplo Render)
+
+Configura el sitio estático con **Build Command** `npm ci && npm run build`, **Publish Directory** `dist` y **Node.js 22** (o la variable `NODE_VERSION=22`), y despliega desde la rama deseada (por ejemplo `develop`). Tras cambiar la rama o los ajustes de build, usa un despliegue manual con limpieza de caché y recarga forzada en el navegador para descartar CSS obsoleto.
 
 ### Docker
 
