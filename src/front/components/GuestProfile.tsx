@@ -147,7 +147,7 @@ export function GuestProfile({ name = 'Invitado', playerIndex, disableMenu = fal
               label="Música"
               volume={soundSettings.musicVolume}
               muted={soundSettings.musicMuted}
-              onVolumeChange={(musicVolume) => setSoundSettings((settings) => ({ ...settings, musicVolume }))}
+              onVolumeChange={(musicVolume) => setSoundSettings((settings) => ({ ...settings, musicVolume, musicMuted: musicVolume > 0 ? false : settings.musicMuted }))}
               onToggleMute={() => setSoundSettings((settings) => ({ ...settings, musicMuted: !settings.musicMuted }))}
             />
             <SettingsVolumeRow
@@ -157,7 +157,6 @@ export function GuestProfile({ name = 'Invitado', playerIndex, disableMenu = fal
               onVolumeChange={(effectsVolume) => setSoundSettings((settings) => ({ ...settings, effectsVolume }))}
               onToggleMute={() => setSoundSettings((settings) => ({ ...settings, effectsMuted: !settings.effectsMuted }))}
             />
-            <p className="guest-settings-hint">El juego todavía no reproduce música ni efectos de sonido.</p>
           </section>
           <section className="guest-settings-section guest-language-section" aria-labelledby="guest-settings-language-title">
             <h3 id="guest-settings-language-title">Idioma</h3>

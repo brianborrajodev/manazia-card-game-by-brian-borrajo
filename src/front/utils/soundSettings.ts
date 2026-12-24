@@ -6,7 +6,8 @@ export type SoundSettings = {
 }
 
 export const SOUND_SETTINGS_STORAGE_KEY = 'manazia-sound-settings'
-export const DEFAULT_SOUND_SETTINGS: SoundSettings = { musicVolume: 70, effectsVolume: 80, musicMuted: false, effectsMuted: false }
+export const SOUND_SETTINGS_CHANGED = 'manazia-sound-settings-changed'
+export const DEFAULT_SOUND_SETTINGS: SoundSettings = { musicVolume: 22, effectsVolume: 12, musicMuted: false, effectsMuted: false }
 
 export function readSoundSettings(): SoundSettings {
   try {
@@ -29,4 +30,5 @@ export function saveSoundSettings(settings: SoundSettings) {
   } catch {
     // Settings remain usable for the current session if storage is unavailable.
   }
+  window.dispatchEvent(new CustomEvent(SOUND_SETTINGS_CHANGED, { detail: settings }))
 }
