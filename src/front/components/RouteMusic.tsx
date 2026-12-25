@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom'
 import cinematicMusic from '../assets/audio/music/Cinematic Epic Dramatic Trailer by Infraction [Copyright Free Music] _ Cold Island - Infraction - No Copyright Music.mp3'
 import homeMusic from '../assets/audio/music/home-music.mp3'
 import lobbyMusic from '../assets/audio/music/medieval-fantasy-ambient.m4a'
-import { readSoundSettings, SOUND_SETTINGS_CHANGED } from '../utils/soundSettings'
+import { getRouteMusicLevel, readSoundSettings, SOUND_SETTINGS_CHANGED } from '../utils/soundSettings'
 import type { SoundSettings } from '../utils/soundSettings'
 
 const DUEL_FLOW_MUSIC_ROUTES = [
@@ -19,16 +19,10 @@ const ROUTE_MUSIC: Record<string, string> = {
   ...Object.fromEntries(DUEL_FLOW_MUSIC_ROUTES.map((route) => [route, cinematicMusic])),
 }
 
-const ROUTE_MUSIC_LEVEL: Record<string, number> = {
-  '/': 0.4,
-  '/local/game': 0.05,
-  '/tutorial': 0.05,
-}
-
 export function RouteMusic() {
   const { pathname } = useLocation()
   const musicSrc = ROUTE_MUSIC[pathname] ?? lobbyMusic
-  const musicLevel = ROUTE_MUSIC_LEVEL[pathname] ?? 1
+  const musicLevel = getRouteMusicLevel(pathname)
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const levelRef = useRef(musicLevel)
 
