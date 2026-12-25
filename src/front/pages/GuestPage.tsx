@@ -7,7 +7,7 @@ import { GUEST_DECKS_STORAGE_KEY } from './InitialSelectionPage'
 export function GuestPage() {
   const navigate = useNavigate()
   return (
-    <main className="setup-screen relative box-border grid min-h-svh place-items-center overflow-hidden bg-cover bg-center py-6">
+    <main className="setup-screen mobile-fixed-entry relative box-border grid min-h-svh place-items-center overflow-hidden bg-cover bg-center py-6">
       <video className="guest-modal-background-video" src={guestModalBackgroundVideo} poster={guestModalPoster} preload="metadata" autoPlay loop muted playsInline aria-hidden="true" tabIndex={-1} />
       <div className="setup-shade" />
       <section className="setup-card guest-entry-card">

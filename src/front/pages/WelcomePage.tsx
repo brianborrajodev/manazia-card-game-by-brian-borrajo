@@ -23,7 +23,7 @@ export function WelcomePage() {
   return (
     <>
       <main
-        className="welcome-screen relative grid min-h-svh place-items-center overflow-hidden bg-[#090b0d] bg-cover bg-center text-[#eee8da]"
+        className="welcome-screen mobile-fixed-entry relative grid min-h-svh place-items-center overflow-hidden bg-[#090b0d] bg-cover bg-center text-[#eee8da]"
         style={{ backgroundImage: `url(${welcomeArtwork})` }}
         inert={showTermsModal || undefined}
       >

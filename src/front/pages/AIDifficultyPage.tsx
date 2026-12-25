@@ -7,7 +7,7 @@ export function AIDifficultyPage() {
   const location = useLocation()
   const state = location.state as { playerDeck?: InitialCard[] } | null
   return (
-    <main className="setup-screen relative box-border grid min-h-svh place-items-center overflow-hidden bg-cover bg-center py-6">
+    <main className="setup-screen mobile-fixed-entry relative box-border grid min-h-svh place-items-center overflow-hidden bg-cover bg-center py-6">
       <video className="setup-background-video" src={aiSetupBackgroundVideo} poster={aiSetupPoster} preload="metadata" autoPlay loop muted playsInline aria-hidden="true" tabIndex={-1} />
       <div className="setup-shade" />
       <section className="setup-card difficulty-card">

@@ -8,7 +8,7 @@ export function GuestTutorialChoicePage() {
 
   return (
     <main
-      className="setup-screen relative box-border grid min-h-svh place-items-center overflow-hidden bg-cover bg-center py-6"
+      className="setup-screen mobile-fixed-entry relative box-border grid min-h-svh place-items-center overflow-hidden bg-cover bg-center py-6"
       style={{ backgroundImage: `url(${tutorialArtwork})` }}
     >
       <video className="guest-tutorial-choice-video" src={tutorialBackgroundVideo} poster={tutorialArtwork} preload="metadata" autoPlay loop muted playsInline aria-hidden="true" tabIndex={-1} />
