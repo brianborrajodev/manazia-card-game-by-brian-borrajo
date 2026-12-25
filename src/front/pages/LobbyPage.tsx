@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PaypalDonationButton } from '../components/PaypalDonationButton'
 import { CopyrightFooter } from '../components/CopyrightFooter'
@@ -11,10 +11,78 @@ import aiModePoster from '../assets/images/backgrounds/jugador-vs-ia.jpg'
 import localModeVideo from '../assets/videos/backgrounds/jugador-vs-jugador-page.mp4'
 import localModePoster from '../assets/images/backgrounds/jugador-vs-jugador-page.jpg'
 
+const MOBILE_FOCUS_MEDIA = '(pointer: coarse), (max-width: 810px)'
+
+function isMobileViewport() {
+  return typeof window !== 'undefined' && window.matchMedia(MOBILE_FOCUS_MEDIA).matches
+}
+
 export function LobbyPage() {
   const tutorialVideoRef = useRef<HTMLVideoElement>(null)
   const aiVideoRef = useRef<HTMLVideoElement>(null)
   const localVideoRef = useRef<HTMLVideoElement>(null)
+  const gridRef = useRef<HTMLDivElement>(null)
+  const [focusedCard, setFocusedCard] = useState<number | null>(null)
+  const [isMobile, setIsMobile] = useState(isMobileViewport)
+
+  useEffect(() => {
+    const media = window.matchMedia(MOBILE_FOCUS_MEDIA)
+    const onChange = () => {
+      setIsMobile(media.matches)
+      if (!media.matches) setFocusedCard(null)
+    }
+    media.addEventListener('change', onChange)
+    return () => media.removeEventListener('change', onChange)
+  }, [])
+
+  useEffect(() => {
+    if (!isMobile) return
+    const videoRefs = [tutorialVideoRef, aiVideoRef, localVideoRef]
+    videoRefs.forEach((ref, index) => {
+      const video = ref.current
+      if (!video) return
+      if (index === focusedCard) {
+        void video.play().catch(() => undefined)
+      } else {
+        video.pause()
+        video.currentTime = 0
+      }
+    })
+  }, [focusedCard, isMobile])
+
+  useEffect(() => {
+    if (!isMobile) return
+    let frame = 0
+    const updateClosestCard = () => {
+      frame = 0
+      const cards = Array.from(gridRef.current?.querySelectorAll<HTMLAnchorElement>('.mode-card') ?? [])
+      if (cards.length === 0) return
+      const center = window.innerHeight / 2
+      let closestIndex = 0
+      let closestDistance = Number.POSITIVE_INFINITY
+      cards.forEach((card, index) => {
+        const rect = card.getBoundingClientRect()
+        const distance = Math.abs((rect.top + rect.bottom) / 2 - center)
+        if (distance < closestDistance) {
+          closestDistance = distance
+          closestIndex = index
+        }
+      })
+      setFocusedCard((current) => current === closestIndex ? current : closestIndex)
+    }
+    const scheduleUpdate = () => {
+      if (!frame) frame = window.requestAnimationFrame(updateClosestCard)
+    }
+    updateClosestCard()
+    window.addEventListener('scroll', scheduleUpdate, { passive: true })
+    window.addEventListener('resize', scheduleUpdate)
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', scheduleUpdate)
+      window.removeEventListener('resize', scheduleUpdate)
+    }
+  }, [isMobile])
+
   function playTutorialVideo() {
     void tutorialVideoRef.current?.play().catch(() => undefined)
   }
@@ -47,15 +115,15 @@ export function LobbyPage() {
       <section className="lobby-content" aria-labelledby="lobby-title">
         <h1 id="lobby-title">Elige tu modo</h1>
         <p className="lobby-subtitle">Escoge cómo quieres jugar o aprender a jugar.</p>
-        <div className="mode-grid">
+        <div className="mode-grid" ref={gridRef}>
           <Link
-            className="mode-card mode-tutorial"
+            className={`mode-card mode-tutorial${isMobile && focusedCard === 0 ? ' is-scroll-focused' : ''}`}
             to="/tutorial"
             aria-label="Abrir tutorial de juego"
-            onPointerEnter={playTutorialVideo}
-            onPointerLeave={stopTutorialVideo}
-            onFocus={playTutorialVideo}
-            onBlur={stopTutorialVideo}
+            onPointerEnter={isMobile ? undefined : playTutorialVideo}
+            onPointerLeave={isMobile ? undefined : stopTutorialVideo}
+            onFocus={isMobile ? undefined : playTutorialVideo}
+            onBlur={isMobile ? undefined : stopTutorialVideo}
           >
             <div className="mode-art">
               <video ref={tutorialVideoRef} className="mode-art-video" src={tutorialModeVideo} poster={tutorialModePoster} preload="none" loop muted playsInline aria-hidden="true" tabIndex={-1} />
@@ -69,13 +137,13 @@ export function LobbyPage() {
             </div>
           </Link>
           <Link
-            className="mode-card mode-ai"
+            className={`mode-card mode-ai${isMobile && focusedCard === 1 ? ' is-scroll-focused' : ''}`}
             to="/ai/difficulty"
             aria-label="Elegir modo Jugador vs IA"
-            onPointerEnter={playAIModeVideo}
-            onPointerLeave={stopAIModeVideo}
-            onFocus={playAIModeVideo}
-            onBlur={stopAIModeVideo}
+            onPointerEnter={isMobile ? undefined : playAIModeVideo}
+            onPointerLeave={isMobile ? undefined : stopAIModeVideo}
+            onFocus={isMobile ? undefined : playAIModeVideo}
+            onBlur={isMobile ? undefined : stopAIModeVideo}
           >
             <div className="mode-art">
               <video ref={aiVideoRef} className="mode-art-video" src={aiModeVideo} poster={aiModePoster} preload="none" loop muted playsInline aria-hidden="true" tabIndex={-1} />
@@ -89,13 +157,13 @@ export function LobbyPage() {
             </div>
           </Link>
           <Link
-            className="mode-card mode-local"
+            className={`mode-card mode-local${isMobile && focusedCard === 2 ? ' is-scroll-focused' : ''}`}
             to="/local/setup"
             aria-label="Elegir modo Jugador vs Jugador"
-            onPointerEnter={playLocalModeVideo}
-            onPointerLeave={stopLocalModeVideo}
-            onFocus={playLocalModeVideo}
-            onBlur={stopLocalModeVideo}
+            onPointerEnter={isMobile ? undefined : playLocalModeVideo}
+            onPointerLeave={isMobile ? undefined : stopLocalModeVideo}
+            onFocus={isMobile ? undefined : playLocalModeVideo}
+            onBlur={isMobile ? undefined : stopLocalModeVideo}
           >
             <div className="mode-art">
               <video ref={localVideoRef} className="mode-art-video" src={localModeVideo} poster={localModePoster} preload="none" loop muted playsInline aria-hidden="true" tabIndex={-1} />

@@ -476,6 +476,8 @@
 }
 .mode-card:hover { z-index: 2; border-color: #bd8749; box-shadow: 0 18px 44px rgb(0 0 0 / 48%), 0 0 18px rgb(189 135 73 / 22%); transform: translateY(-4px) scale(1.035); }
 .mode-card:focus-visible { outline: 2px solid #f1cd82; outline-offset: 4px; }
+.mode-card.is-scroll-focused { z-index: 2; border-color: #bd8749; box-shadow: 0 18px 44px rgb(0 0 0 / 48%), 0 0 18px rgb(189 135 73 / 22%); transform: translateY(-4px) scale(1.035); transition: border-color .25s ease, box-shadow .25s ease, transform .35s ease; }
+.mode-card.is-scroll-focused .mode-art-video { opacity: 1; }
 .mode-art {
   position: relative;
   height: 210px;
@@ -498,11 +500,11 @@
   background-size: cover;
 }
 .mode-art-video { position: absolute; z-index: 0; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; pointer-events: none; transition: opacity .25s ease; }
-.mode-tutorial:hover .mode-art-video, .mode-tutorial:focus-visible .mode-art-video { opacity: 1; }
+.mode-tutorial:hover .mode-art-video, .mode-tutorial:focus-visible .mode-art-video, .mode-tutorial.is-scroll-focused .mode-art-video { opacity: 1; }
 .mode-tutorial .mode-art::after { position: absolute; z-index: 1; inset: 0; background: linear-gradient(180deg, rgb(20 13 9 / 12%), rgb(9 12 14 / 65%)); content: ''; pointer-events: none; }
-.mode-ai:hover .mode-art-video, .mode-ai:focus-visible .mode-art-video { opacity: 1; }
+.mode-ai:hover .mode-art-video, .mode-ai:focus-visible .mode-art-video, .mode-ai.is-scroll-focused .mode-art-video { opacity: 1; }
 .mode-ai .mode-art::after { position: absolute; z-index: 1; inset: 0; background: linear-gradient(180deg, rgb(20 13 9 / 12%), rgb(9 12 14 / 65%)); content: ''; pointer-events: none; }
-.mode-local:hover .mode-art-video, .mode-local:focus-visible .mode-art-video { opacity: 1; }
+.mode-local:hover .mode-art-video, .mode-local:focus-visible .mode-art-video, .mode-local.is-scroll-focused .mode-art-video { opacity: 1; }
 .mode-local .mode-art::after { position: absolute; z-index: 1; inset: 0; background: linear-gradient(180deg, rgb(20 13 9 / 12%), rgb(9 12 14 / 65%)); content: ''; pointer-events: none; }
 .mode-online .mode-art {
   background-image: linear-gradient(180deg, rgb(9 15 24 / 5%), rgb(9 12 16 / 64%)), url('../assets/images/backgrounds/mode-selector-bg.jpg');
