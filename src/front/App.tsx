@@ -1,4 +1,4 @@
-import { useContext, useEffect } from 'react'
+import { useContext, useEffect, useLayoutEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 import { SiteNavbar } from './components/SiteNavbar'
 import { DeckBuilderNavbar } from './components/DeckBuilderNavbar'
@@ -73,6 +73,15 @@ function AppNavbar({ navbar, playerIndex }: { navbar?: NavbarRoute; playerIndex?
 
 export default function App() {
   const location = useLocation()
+
+  useLayoutEffect(() => {
+    const path = location.pathname.replace(/\/$/, '') || '/'
+    const allowsPageScroll = path === '/lobby' || path === '/local/pvp/deck-confirmed'
+      || /\/deck-builder$/.test(path) || path === '/local/pvp/deck-edit'
+    if (allowsPageScroll) return
+    document.documentElement.dataset.mobileFixedPages = 'true'
+    return () => { delete document.documentElement.dataset.mobileFixedPages }
+  }, [location.pathname])
 
   useEffect(() => {
     const hoverAudio = new Audio(hoverButtonSound)

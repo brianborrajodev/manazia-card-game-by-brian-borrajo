@@ -682,6 +682,62 @@
 .deck-slot-actions { display: flex; flex: 0 0 auto; gap: 8px; }
 
 @media (max-width: 600px), (hover: none) and (pointer: coarse) and (max-width: 1000px) {
+  html[data-mobile-fixed-pages],
+  html[data-mobile-fixed-pages] body,
+  html[data-mobile-fixed-pages] #root {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  html[data-mobile-fixed-pages] #root > main {
+    height: 100vh !important;
+    height: 100dvh !important;
+    min-height: 0 !important;
+    max-height: 100dvh;
+    box-sizing: border-box;
+    overflow: hidden !important;
+    overscroll-behavior: none;
+  }
+
+  html[data-mobile-fixed-pages] .deck-collection-screen .account-decks-panel {
+    width: min(calc(100% - 20px), 900px);
+    padding: clamp(8px, 2dvh, 20px);
+  }
+  html[data-mobile-fixed-pages] .deck-collection-screen .account-deck-slots {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 5px;
+  }
+  html[data-mobile-fixed-pages] .deck-collection-screen .account-deck-slot {
+    min-height: clamp(48px, 10dvh, 90px);
+    padding: 14px 2px 4px;
+    gap: 2px;
+  }
+  html[data-mobile-fixed-pages] .deck-collection-screen .account-deck-number { top: 3px; left: 4px; font-size: 8px; }
+  html[data-mobile-fixed-pages] .deck-collection-screen .account-deck-plus { font-size: 20px; }
+  html[data-mobile-fixed-pages] .deck-collection-screen .account-deck-slot strong { font-size: 9px; }
+  html[data-mobile-fixed-pages] .deck-collection-screen .account-deck-slot small { font-size: 8px; }
+  html[data-mobile-fixed-pages] .deck-collection-screen .guest-deck-notice { margin: 6px 0 10px; }
+  html[data-mobile-fixed-pages] .deck-collection-screen .setup-back { margin-bottom: 6px; }
+}
+
+@media (max-height: 520px) and (max-width: 1000px) {
+  html[data-mobile-fixed-pages] .setup-card,
+  html[data-mobile-fixed-pages] .simple-card { padding: 12px 18px; }
+  html[data-mobile-fixed-pages] .setup-card h1,
+  html[data-mobile-fixed-pages] .simple-card h1 { font-size: clamp(20px, 5dvh, 30px); }
+  html[data-mobile-fixed-pages] .guest-entry-actions,
+  html[data-mobile-fixed-pages] .difficulty-options,
+  html[data-mobile-fixed-pages] .player-form { gap: 5px; margin-top: 8px; }
+  html[data-mobile-fixed-pages] .action-button { min-height: 32px; }
+  html[data-mobile-fixed-pages] .welcome-content { padding: 8px 16px; }
+  html[data-mobile-fixed-pages] .welcome-actions { margin-top: 10px; gap: 5px; }
+  html[data-mobile-fixed-pages] .welcome-content .ornament { margin: 6px auto; }
+}
+
+@media (max-width: 600px), (hover: none) and (pointer: coarse) and (max-width: 1000px) {
   .mobile-fixed-entry {
     position: fixed;
     inset: 0;
@@ -697,7 +753,7 @@
   }
   .mobile-fixed-entry.welcome-screen { padding-top: max(16px, env(safe-area-inset-top)); }
   .mobile-fixed-entry > .setup-card,
-  .mobile-fixed-entry > .welcome-content { min-height: 0; max-height: 100%; overflow-y: auto; }
+  .mobile-fixed-entry > .welcome-content { min-height: 0; max-height: 100%; }
 }
 
 @media (max-width: 600px) {
