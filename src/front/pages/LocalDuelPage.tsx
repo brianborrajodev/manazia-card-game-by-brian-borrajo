@@ -399,7 +399,9 @@ function nextTurn(state: DuelState, players: [DuelPlayer, DuelPlayer]): DuelStat
       winner: state.currentPlayer,
       attacks: [],
       selectedAttackerId: null,
-      message: `${nextPlayers[nextPlayer].name} perdió al quedarse sin vida.`,
+      message: state.tutorialMode && nextPlayer === 0
+        ? 'Has perdido al quedarte sin vida.'
+        : `${nextPlayers[nextPlayer].name} perdió al quedarse sin vida.`,
     }
   }
   const turnElapsedSecondsByPlayer = [...state.turnElapsedSecondsByPlayer] as [number, number]
@@ -616,8 +618,8 @@ function reduceDuelAction(state: DuelState, action: Action): DuelState {
       selectedFrom: null,
       pendingYuno: false,
       pendingYunoUnitId: null,
-      message: `${state.players[surrenderedPlayerIndex].name} se rindió.`,
-      lastMove: `${state.players[surrenderedPlayerIndex].name} se rindió.`,
+      message: state.tutorialMode ? 'Te has rendido.' : `${state.players[surrenderedPlayerIndex].name} se rindió.`,
+      lastMove: state.tutorialMode ? 'Te has rendido.' : `${state.players[surrenderedPlayerIndex].name} se rindió.`,
     }
   }
   if (action.type === 'AI_TURN' && state.aiDifficulty && state.currentPlayer === 1 && state.phase === 'turn') {
@@ -1048,7 +1050,15 @@ function reduceDuelAction(state: DuelState, action: Action): DuelState {
     const nextIndex = state.resolutionIndex + 1
     if (nextIndex < state.attacks.length) return { ...state, players, resolutionIndex: nextIndex }
     if (state.winner !== null) {
-      return { ...state, players, phase: 'ending', attacks: [], message: `${players[state.winner].name} gana: el héroe rival llegó a 0 de vida.` }
+      return {
+        ...state,
+        players,
+        phase: 'ending',
+        attacks: [],
+        message: state.tutorialMode
+          ? 'Has ganado: el héroe rival llegó a 0 de vida.'
+          : `${players[state.winner].name} gana: el héroe rival llegó a 0 de vida.`,
+      }
     }
     return nextTurn(state, players)
   }
@@ -2318,14 +2328,21 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
     const defeatedPlayerIndex = state.surrenderedPlayerIndex
       ?? (state.winner === null ? null : state.winner === 0 ? 1 : 0)
     const defeatedPlayerName = defeatedPlayerIndex === null ? null : state.players[defeatedPlayerIndex].name
+    const winnerName = state.winner === null ? null : state.players[state.winner].name
     const resultPlayerLabel = state.winner === null
       ? null
       : state.aiDifficulty
-        ? `IA - ${state.aiDifficulty} ${state.winner === 1 ? 'ganó' : 'perdió'}`
-        : `Jugador ${state.winner === 0 ? 'A' : 'B'}, ganó la partida`
-    const resultLossReason = state.surrenderedPlayerIndex !== null
-      ? `${defeatedPlayerName ?? 'El jugador'} se rindió.`
-      : `${defeatedPlayerName ?? 'El jugador'} perdió porque su cristal llegó a 0 de vida.`
+        ? state.winner === 1
+          ? `IA - ${state.aiDifficulty} ganó la partida`
+          : 'Ganaste la partida'
+        : `${winnerName ?? 'El jugador'} ganó la partida`
+    const resultLossReason = tutorialMode
+      ? state.surrenderedPlayerIndex !== null
+        ? 'Te has rendido.'
+        : 'Has perdido porque tu cristal llegó a 0 de vida.'
+      : state.surrenderedPlayerIndex !== null
+        ? `${defeatedPlayerName ?? 'El jugador'} se rindió.`
+        : `${defeatedPlayerName ?? 'El jugador'} perdió porque su cristal llegó a 0 de vida.`
     const totalSummons = state.summonsByPlayer[0] + state.summonsByPlayer[1]
     const totalManaSpent = state.manaSpentByPlayer[0] + state.manaSpentByPlayer[1]
     const totalEffectDamage = state.effectDamageByPlayer[0] + state.effectDamageByPlayer[1]
@@ -2364,7 +2381,11 @@ export function LocalDuelPage({ initialPlayers, aiDifficulty, developerMode = fa
           </div>
           <p className="duel-result-kicker">{tutorialMode ? 'Tutorial finalizado' : state.surrenderedPlayerIndex !== null ? 'Rendición' : 'El duelo ha terminado'}</p>
           <h1>{tutorialMode ? isVictory ? 'Tutorial superado' : 'Tutorial fallido' : isVictory ? '¡Victoria!' : 'Derrota'}</h1>
-          <p className="duel-result-loss-reason">{tutorialMode && !isVictory ? `Sigue entrenando. ${resultLossReason}` : tutorialMode ? 'Has derrotado a la Guía. ¡Buen trabajo!' : resultLossReason}</p>
+          <p className="duel-result-loss-reason">{tutorialMode
+            ? isVictory
+              ? 'Has derrotado a la Guía. ¡Buen trabajo!'
+              : `Sigue entrenando. ${resultLossReason}`
+            : resultLossReason}</p>
           {!tutorialMode && resultPlayerLabel && <p className="duel-result-player">{resultPlayerLabel}</p>}
           <div className="duel-result-rule" aria-hidden="true"><span /><i>✦</i><span /></div>
           <button className="duel-button duel-finish-exit" type="button" onClick={() => navigate(tutorialReturnToGuest ? '/guest' : '/lobby', { replace: true })}>{tutorialReturnToGuest ? 'Continuar como invitado' : <><span className="back-label-full">Volver al menú</span><span className="back-label-mobile">Volver</span></>}</button>
